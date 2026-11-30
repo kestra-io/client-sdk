@@ -130,7 +130,7 @@ public class AssetsApiTest {
 
     @Test
     void updateAsset_existing() throws ApiException {
-        String id = randomId();
+        var id = randomId();
         api().createAsset(TENANT, """
                 id: %s
                 type: TABLE
@@ -139,7 +139,7 @@ public class AssetsApiTest {
                   a: 1
                 """.formatted(id));
 
-        AssetsControllerApiAsset result = api().updateAsset(id, TENANT, """
+        var result = api().updateAsset(id, TENANT, """
                 id: %s
                 type: TABLE
                 displayName: Updated %s
@@ -147,8 +147,8 @@ public class AssetsApiTest {
                   b: 2
                 """.formatted(id, id));
 
-        String displayName = "Updated %s".formatted(id);
-        for (AssetsControllerApiAsset asset : List.of(result, api().asset(id, TENANT, null))) {
+        var displayName = "Updated %s".formatted(id);
+        for (var asset : List.of(result, api().asset(id, TENANT, null))) {
             assertThat(asset.getId()).isEqualTo(id);
             assertThat(asset.getDisplayName()).isEqualTo(displayName);
             assertThat(asset.getDescription()).isEqualTo("kept");
@@ -158,7 +158,7 @@ public class AssetsApiTest {
 
     @Test
     void updateAsset_missingIsNotFound() {
-        String id = randomId();
+        var id = randomId();
 
         assertThatThrownBy(() -> api().updateAsset(id, TENANT, assetYaml(id)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo(404));

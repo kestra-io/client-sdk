@@ -172,6 +172,7 @@ def test_update_asset_existing(client):
 
     stored = client.assets.asset(id=asset_id, tenant=TENANT)
     for asset in (result, stored):
+        assert asset.id == asset_id
         assert asset.display_name == f"Updated {asset_id}"
         assert asset.description == "kept"
         assert asset.metadata == {"a": 1, "b": 2}
