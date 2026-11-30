@@ -97,6 +97,17 @@ func (a *AssetsAPI) DeleteAssetsByQuery(ctx context.Context, tenant string, filt
 	return doJSON[*BulkResponse](&a.baseAPI, ctx, "DELETE", tenantPath(tenant, "assets", "by-query"), nil, params)
 }
 
+// Deprecated: the lineage-event store and its routes were removed in Kestra 2.1, where
+// this route answers 403. It still works against Kestra 2.0.x. Lineage is now served
+// through the asset relation endpoints (AssetDependencies).
+func (a *AssetsAPI) DeleteAssetLineageEventsByQuery(ctx context.Context, tenant string, filters []SearchFilter) (*BulkResponse, error) {
+	params := buildQueryParams()
+	if err := appendFilterParams(params, filters); err != nil {
+		return nil, err
+	}
+	return doJSON[*BulkResponse](&a.baseAPI, ctx, "DELETE", tenantPath(tenant, "assets", "lineage-events", "by-query"), nil, params)
+}
+
 func (a *AssetsAPI) DeleteAssetUsagesByQuery(ctx context.Context, tenant string, filters []SearchFilter) (*BulkResponse, error) {
 	params := buildQueryParams()
 	if err := appendFilterParams(params, filters); err != nil {
@@ -112,6 +123,18 @@ func (a *AssetsAPI) SearchAssets(ctx context.Context, tenant string, page, size 
 		return nil, err
 	}
 	return doJSON[*PagedResultsAssetsControllerApiAsset](&a.baseAPI, ctx, "GET", tenantPath(tenant, "assets", "search"), nil, params)
+}
+
+// Deprecated: the lineage-event store and its routes were removed in Kestra 2.1, where
+// this route answers 403. It still works against Kestra 2.0.x. Lineage is now served
+// through the asset relation endpoints (AssetDependencies).
+func (a *AssetsAPI) SearchAssetLineageEvents(ctx context.Context, tenant string, page, size *int, sort []string, filters []SearchFilter) (*PagedResultsAssetsControllerApiAssetLineageEvent, error) {
+	params := buildQueryParams("page", page, "size", size)
+	appendRepeatedParam(params, "sort", sort)
+	if err := appendFilterParams(params, filters); err != nil {
+		return nil, err
+	}
+	return doJSON[*PagedResultsAssetsControllerApiAssetLineageEvent](&a.baseAPI, ctx, "GET", tenantPath(tenant, "assets", "lineage-events", "search"), nil, params)
 }
 
 func (a *AssetsAPI) SearchAssetUsages(ctx context.Context, tenant string, page, size *int, sort []string, filters []SearchFilter) (*PagedResultsAssetsControllerApiAssetUsage, error) {
