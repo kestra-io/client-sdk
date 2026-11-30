@@ -20876,6 +20876,58 @@ paths:
       security:
       - bearerAuth: []
       - basicAuth: []
+  /api/v1/{tenant}/executions/{executionId}/actions/resume/allowed:
+    get:
+      tags:
+      - Executions
+      summary: Tell whether the current user may resume a paused execution
+      operationId: isResumeAllowed
+      parameters:
+      - name: executionId
+        in: path
+        description: The execution id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: On success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionController.ApiResumeAllowed'
+        '404':
+          description: if the execution does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
   /api/v1/{tenant}/executions/{executionId}/actions/resume/validate:
     post:
       tags:
@@ -41660,6 +41712,12 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/LoopRun'
+    ExecutionController.ApiResumeAllowed:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+          description: Whether the current user may resume the paused execution
     ExecutionController.ApiReviewAllowed:
       type: object
       properties:
