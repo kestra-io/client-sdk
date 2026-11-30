@@ -39714,6 +39714,7 @@ components:
       - LOGIN_FAILURE
       - ACCOUNT_LOCKED
       - PASSWORD_EXPIRED
+      - ACCESS_DENIED
       - PROMOTE
       - UNKNOWN
     AuthConfig:
@@ -40615,6 +40616,15 @@ components:
           description: The ids of the cases that were skipped
           items:
             type: string
+        refusals:
+          type: array
+          description: Why each skipped case was not cancelled, in the order of refused, with the path cases[<id>]
+          items:
+            $ref: '#/components/schemas/ProblemError'
+        operationId:
+          type: string
+          description: The id of the operation tracking the requested cancellations in the notification center, absent when none was requested
+          nullable: true
     CasesController.ApprovalReviewableResult:
       type: object
       properties:
