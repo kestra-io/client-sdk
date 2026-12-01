@@ -22,7 +22,7 @@ runs:
         GH_TOKEN: ${{ github.token }}
         INPUT_BRANCH: ${{ inputs.branch }}
         # Kestra MAJOR.MINOR that main is released against; bumped by the PR merging next/v<X.Y> back.
-        MAIN_KESTRA_LINE: "2.0"
+        MAIN_KESTRA_LINE: "2.1"
       run: |
         resolve_version() {
           local branch_version="$1"
