@@ -5,17 +5,18 @@ import (
 	"testing"
 )
 
+// The managed roles hold EXECUTION: REVIEW and CASE: VIEW, LIST since Kestra 2.1.
 func TestUserPermission_UnmarshalJSON_AcceptsEveryActionAndResourceTheServerSends(t *testing.T) {
 	var permission IAMTenantAccessControllerApiUserPermission
-	src := `{"resource":"CASE","actions":["VIEW","LIST","TEMPLATE","LOCK","PROMOTE"]}`
+	src := `{"resource":"CASE","actions":["VIEW","LIST","REVIEW","TEMPLATE","LOCK","PROMOTE","UPDATE_CONCURRENCY_LIMIT"]}`
 	if err := json.Unmarshal([]byte(src), &permission); err != nil {
 		t.Fatalf("unmarshal permission: %v", err)
 	}
 	if permission.GetResource() != RESOURCE_CASE {
 		t.Fatalf("resource = %v, want CASE", permission.GetResource())
 	}
-	if actions := permission.GetActions(); len(actions) != 5 || actions[3] != ACTION_LOCK {
-		t.Fatalf("actions = %v, want LOCK fourth", actions)
+	if actions := permission.GetActions(); len(actions) != 7 || actions[2] != ACTION_REVIEW {
+		t.Fatalf("actions = %v, want REVIEW third", actions)
 	}
 }
 

@@ -119,16 +119,21 @@ Class | Method | HTTP request | Description
 *AppsApi* | [**streamEventsFromApp**](docs/AppsApi.md#streamEventsFromApp) | **GET** /api/v1/{tenant}/apps/view/{id}/streams/{stream} | Get an event stream from a given app.
 *AppsApi* | [**updateApp**](docs/AppsApi.md#updateApp) | **PUT** /api/v1/{tenant}/apps/{uid} | Update an existing app
 *AssetsApi* | [**asset**](docs/AssetsApi.md#asset) | **GET** /api/v1/{tenant}/assets/{id} | Retrieve an asset
-*AssetsApi* | [**assetDependencies**](docs/AssetsApi.md#assetDependencies) | **GET** /api/v1/{tenant}/assets/{id}/dependencies | Get an asset dependencies
+*AssetsApi* | [**assetDependencies**](docs/AssetsApi.md#assetDependencies) | **GET** /api/v1/{tenant}/assets/{id}/dependencies | Get the relation graph around an asset
+*AssetsApi* | [**assetRelationSummary**](docs/AssetsApi.md#assetRelationSummary) | **GET** /api/v1/{tenant}/assets/{id}/relations/summary | Summarize the relations of an asset, grouped by kind and direction
+*AssetsApi* | [**assetRelations**](docs/AssetsApi.md#assetRelations) | **GET** /api/v1/{tenant}/assets/{id}/relations | One page of the relations of an asset for one kind and direction
+*AssetsApi* | [**clearAssetParent**](docs/AssetsApi.md#clearAssetParent) | **DELETE** /api/v1/{tenant}/assets/{id}/parent | Detach the asset from the one it is part of
 *AssetsApi* | [**createAsset**](docs/AssetsApi.md#createAsset) | **POST** /api/v1/{tenant}/assets | Create a new asset
+*AssetsApi* | [**createAssetRelation**](docs/AssetsApi.md#createAssetRelation) | **POST** /api/v1/{tenant}/assets/{id}/relations | Create a relation from an asset by hand
 *AssetsApi* | [**deleteAsset**](docs/AssetsApi.md#deleteAsset) | **DELETE** /api/v1/{tenant}/assets/{id} | Delete an asset
-*AssetsApi* | [**deleteAssetLineageEventsByQuery**](docs/AssetsApi.md#deleteAssetLineageEventsByQuery) | **DELETE** /api/v1/{tenant}/assets/lineage-events/by-query | Delete asset lineage events by query, hard-delete (purge) only
+*AssetsApi* | [**deleteAssetRelation**](docs/AssetsApi.md#deleteAssetRelation) | **DELETE** /api/v1/{tenant}/assets/{id}/relations/{uid} | Remove one relation of an asset
 *AssetsApi* | [**deleteAssetUsagesByQuery**](docs/AssetsApi.md#deleteAssetUsagesByQuery) | **DELETE** /api/v1/{tenant}/assets/usages/by-query | Delete asset usages by query, hard-delete (purge) only
 *AssetsApi* | [**deleteAssetsByIds**](docs/AssetsApi.md#deleteAssetsByIds) | **DELETE** /api/v1/{tenant}/assets/by-ids | Delete assets by asset ids
 *AssetsApi* | [**deleteAssetsByQuery**](docs/AssetsApi.md#deleteAssetsByQuery) | **DELETE** /api/v1/{tenant}/assets/by-query | Delete assets by query
-*AssetsApi* | [**searchAssetLineageEvents**](docs/AssetsApi.md#searchAssetLineageEvents) | **GET** /api/v1/{tenant}/assets/lineage-events/search | Search for asset lineage events
+*AssetsApi* | [**flowAssetDependencies**](docs/AssetsApi.md#flowAssetDependencies) | **GET** /api/v1/{tenant}/flows/{namespace}/{id}/asset-dependencies | Get the relation graph around a flow
 *AssetsApi* | [**searchAssetUsages**](docs/AssetsApi.md#searchAssetUsages) | **GET** /api/v1/{tenant}/assets/usages/search | Search for asset usages
 *AssetsApi* | [**searchAssets**](docs/AssetsApi.md#searchAssets) | **GET** /api/v1/{tenant}/assets/search | Search for assets
+*AssetsApi* | [**setAssetParent**](docs/AssetsApi.md#setAssetParent) | **PUT** /api/v1/{tenant}/assets/{id}/parent | Set the asset this one is part of
 *AssetsApi* | [**updateAsset**](docs/AssetsApi.md#updateAsset) | **PUT** /api/v1/{tenant}/assets/{id} | Update an existing asset
 *BlueprintsApi* | [**blueprint**](docs/BlueprintsApi.md#blueprint) | **GET** /api/v1/{tenant}/blueprints/community/{kind}/{id} | Retrieve a blueprint
 *BlueprintsApi* | [**blueprintGraph**](docs/BlueprintsApi.md#blueprintGraph) | **GET** /api/v1/{tenant}/blueprints/community/{kind}/{id}/graph | Retrieve a blueprint graph
@@ -161,7 +166,9 @@ Class | Method | HTTP request | Description
 *ExecutionsApi* | [**createExecution**](docs/ExecutionsApi.md#createExecution) | **POST** /api/v1/{tenant}/executions/{namespace}/{id} | Create a new execution for a flow
 *ExecutionsApi* | [**deleteExecution**](docs/ExecutionsApi.md#deleteExecution) | **DELETE** /api/v1/{tenant}/executions/{executionId} | Delete an execution
 *ExecutionsApi* | [**deleteExecutionsByIds**](docs/ExecutionsApi.md#deleteExecutionsByIds) | **DELETE** /api/v1/{tenant}/executions/by-ids | Delete a list of executions
+*ExecutionsApi* | [**deleteExecutionsByIdsInBackground**](docs/ExecutionsApi.md#deleteExecutionsByIdsInBackground) | **DELETE** /api/v1/{tenant}/executions/by-ids | Delete a list of executions in the background
 *ExecutionsApi* | [**deleteExecutionsByQuery**](docs/ExecutionsApi.md#deleteExecutionsByQuery) | **DELETE** /api/v1/{tenant}/executions/by-query | Delete executions filter by query parameters
+*ExecutionsApi* | [**deleteExecutionsByQueryInBackground**](docs/ExecutionsApi.md#deleteExecutionsByQueryInBackground) | **DELETE** /api/v1/{tenant}/executions/by-query | Delete executions filter by query parameters in the background
 *ExecutionsApi* | [**downloadFileFromExecution**](docs/ExecutionsApi.md#downloadFileFromExecution) | **GET** /api/v1/{tenant}/executions/{executionId}/file | Download file for an execution
 *ExecutionsApi* | [**evalExpression**](docs/ExecutionsApi.md#evalExpression) | **POST** /api/v1/{tenant}/executions/{executionId}/eval | Evaluate a variable expression for this execution
 *ExecutionsApi* | [**execution**](docs/ExecutionsApi.md#execution) | **GET** /api/v1/{tenant}/executions/{executionId} | Get an execution
@@ -218,6 +225,7 @@ Class | Method | HTTP request | Description
 *FilesApi* | [**moveFileDirectory**](docs/FilesApi.md#moveFileDirectory) | **PUT** /api/v1/{tenant}/namespaces/{namespace}/files | Move a file or directory
 *FilesApi* | [**searchNamespaceFiles**](docs/FilesApi.md#searchNamespaceFiles) | **GET** /api/v1/{tenant}/namespaces/{namespace}/files/search | Find files which path contain the given string in their URI
 *FlowsApi* | [**bulkUpdateFlows**](docs/FlowsApi.md#bulkUpdateFlows) | **POST** /api/v1/{tenant}/flows/bulk | Update from multiples yaml sources
+*FlowsApi* | [**concurrencyLimit**](docs/FlowsApi.md#concurrencyLimit) | **GET** /api/v1/{tenant}/concurrency-limit/{namespace}/{flowId} | Get the concurrency limit of a flow
 *FlowsApi* | [**createFlow**](docs/FlowsApi.md#createFlow) | **POST** /api/v1/{tenant}/flows | Create a flow from yaml source
 *FlowsApi* | [**deleteFlow**](docs/FlowsApi.md#deleteFlow) | **DELETE** /api/v1/{tenant}/flows/{namespace}/{id} | Delete a flow
 *FlowsApi* | [**deleteFlowsByIds**](docs/FlowsApi.md#deleteFlowsByIds) | **DELETE** /api/v1/{tenant}/flows/delete/by-ids | Delete flows by their IDs.
@@ -240,11 +248,11 @@ Class | Method | HTTP request | Description
 *FlowsApi* | [**listDistinctNamespaces**](docs/FlowsApi.md#listDistinctNamespaces) | **GET** /api/v1/{tenant}/flows/distinct-namespaces | List all distinct namespaces
 *FlowsApi* | [**listFlowRevisions**](docs/FlowsApi.md#listFlowRevisions) | **GET** /api/v1/{tenant}/flows/{namespace}/{id}/revisions | Get revisions for a flow
 *FlowsApi* | [**listFlowsByNamespace**](docs/FlowsApi.md#listFlowsByNamespace) | **GET** /api/v1/{tenant}/flows/{namespace} | Retrieve all flows from a given namespace
-*FlowsApi* | [**searchConcurrencyLimits**](docs/FlowsApi.md#searchConcurrencyLimits) | **GET** /api/v1/{tenant}/concurrency-limit/search | Search for flow concurrency limits
+*FlowsApi* | [**searchConcurrencyLimits**](docs/FlowsApi.md#searchConcurrencyLimits) | **GET** /api/v1/{tenant}/concurrency-limit/search | Search for flow, namespace and tenant concurrency limits
 *FlowsApi* | [**searchFlows**](docs/FlowsApi.md#searchFlows) | **GET** /api/v1/{tenant}/flows/search | Search for flows
 *FlowsApi* | [**searchFlowsBySourceCode**](docs/FlowsApi.md#searchFlowsBySourceCode) | **GET** /api/v1/{tenant}/flows/source | Search for flows source code
 *FlowsApi* | [**taskFromFlow**](docs/FlowsApi.md#taskFromFlow) | **GET** /api/v1/{tenant}/flows/{namespace}/{id}/tasks/{taskId} | Get a flow task
-*FlowsApi* | [**updateConcurrencyLimit**](docs/FlowsApi.md#updateConcurrencyLimit) | **PUT** /api/v1/{tenant}/concurrency-limit/{namespace}/{flowId} | Update a flow concurrency limit
+*FlowsApi* | [**updateConcurrencyLimit**](docs/FlowsApi.md#updateConcurrencyLimit) | **PUT** /api/v1/{tenant}/concurrency-limit | Update a flow, namespace or tenant concurrency limit
 *FlowsApi* | [**updateFlow**](docs/FlowsApi.md#updateFlow) | **PUT** /api/v1/{tenant}/flows/{namespace}/{id} | Update a flow
 *FlowsApi* | [**updateFlowsInNamespace**](docs/FlowsApi.md#updateFlowsInNamespace) | **POST** /api/v1/{tenant}/flows/{namespace} | Update a complete namespace from yaml source
 *FlowsApi* | [**validateFlows**](docs/FlowsApi.md#validateFlows) | **POST** /api/v1/{tenant}/flows/validate | Validate a list of flows
@@ -325,9 +333,9 @@ Class | Method | HTTP request | Description
 *TriggersApi* | [**deleteBackfill**](docs/TriggersApi.md#deleteBackfill) | **POST** /api/v1/{tenant}/triggers/backfill/delete | Delete a backfill
 *TriggersApi* | [**deleteBackfillByIds**](docs/TriggersApi.md#deleteBackfillByIds) | **POST** /api/v1/{tenant}/triggers/backfill/delete/by-triggers | Delete backfill for given triggers asynchronously
 *TriggersApi* | [**deleteBackfillByQuery**](docs/TriggersApi.md#deleteBackfillByQuery) | **POST** /api/v1/{tenant}/triggers/backfill/delete/by-query | Delete backfill for triggers matching query asynchronously
-*TriggersApi* | [**deleteTrigger**](docs/TriggersApi.md#deleteTrigger) | **DELETE** /api/v1/{tenant}/triggers/{namespace}/{flowId}/{triggerId} | Delete a trigger
-*TriggersApi* | [**deleteTriggersByIds**](docs/TriggersApi.md#deleteTriggersByIds) | **DELETE** /api/v1/{tenant}/triggers/delete/by-triggers | Delete given triggers asynchronously
-*TriggersApi* | [**deleteTriggersByQuery**](docs/TriggersApi.md#deleteTriggersByQuery) | **DELETE** /api/v1/{tenant}/triggers/delete/by-query | Delete triggers by query parameters asynchronously
+*TriggersApi* | [**deleteTrigger**](docs/TriggersApi.md#deleteTrigger) | **DELETE** /api/v1/{tenant}/triggers/{namespace}/{flowId}/{triggerId} | Delete orphan trigger state
+*TriggersApi* | [**deleteTriggersByIds**](docs/TriggersApi.md#deleteTriggersByIds) | **DELETE** /api/v1/{tenant}/triggers/delete/by-triggers | Delete orphan trigger state for the given triggers
+*TriggersApi* | [**deleteTriggersByQuery**](docs/TriggersApi.md#deleteTriggersByQuery) | **DELETE** /api/v1/{tenant}/triggers/delete/by-query | Delete orphan trigger state matching the query
 *TriggersApi* | [**disableTriggerById**](docs/TriggersApi.md#disableTriggerById) | **PUT** /api/v1/{tenant}/triggers/set-disabled | Disable/enable a trigger
 *TriggersApi* | [**disabledTriggersByIds**](docs/TriggersApi.md#disabledTriggersByIds) | **POST** /api/v1/{tenant}/triggers/set-disabled/by-triggers | Disable/enable given triggers asynchronously
 *TriggersApi* | [**disabledTriggersByQuery**](docs/TriggersApi.md#disabledTriggersByQuery) | **POST** /api/v1/{tenant}/triggers/set-disabled/by-query | Disable/enable triggers by query parameters asynchronously
@@ -414,15 +422,23 @@ Class | Method | HTTP request | Description
  - [AssertionRunError](docs/AssertionRunError.md)
  - [Asset](docs/Asset.md)
  - [AssetIdentifier](docs/AssetIdentifier.md)
+ - [AssetRelationGraph](docs/AssetRelationGraph.md)
+ - [AssetRelationGraphEdge](docs/AssetRelationGraphEdge.md)
+ - [AssetRelationGraphNode](docs/AssetRelationGraphNode.md)
+ - [AssetRelationRef](docs/AssetRelationRef.md)
+ - [AssetWriteSummary](docs/AssetWriteSummary.md)
  - [AssetsControllerApiAsset](docs/AssetsControllerApiAsset.md)
- - [AssetsControllerApiAssetLineageEvent](docs/AssetsControllerApiAssetLineageEvent.md)
  - [AssetsControllerApiAssetUsage](docs/AssetsControllerApiAssetUsage.md)
+ - [AssetsControllerApiParentRequest](docs/AssetsControllerApiParentRequest.md)
+ - [AssetsControllerApiRelation](docs/AssetsControllerApiRelation.md)
+ - [AssetsControllerApiRelationGroup](docs/AssetsControllerApiRelationGroup.md)
+ - [AssetsControllerApiRelationItem](docs/AssetsControllerApiRelationItem.md)
+ - [AssetsControllerApiRelationNode](docs/AssetsControllerApiRelationNode.md)
+ - [AssetsControllerApiRelationPage](docs/AssetsControllerApiRelationPage.md)
+ - [AssetsControllerApiRelationRequest](docs/AssetsControllerApiRelationRequest.md)
+ - [AssetsControllerApiRelationSummary](docs/AssetsControllerApiRelationSummary.md)
  - [AssetsDeclaration](docs/AssetsDeclaration.md)
  - [AssetsInOut](docs/AssetsInOut.md)
- - [AssetTopologyGraph](docs/AssetTopologyGraph.md)
- - [AssetTopologyGraphEdge](docs/AssetTopologyGraphEdge.md)
- - [AssetTopologyGraphNode](docs/AssetTopologyGraphNode.md)
- - [AssetTopologyGraphNodeNodeType](docs/AssetTopologyGraphNodeNodeType.md)
  - [AttributeReference](docs/AttributeReference.md)
  - [AuditLog](docs/AuditLog.md)
  - [AuditLogControllerApiAuditLogItem](docs/AuditLogControllerApiAuditLogItem.md)
@@ -630,8 +646,10 @@ Class | Method | HTTP request | Description
  - [NamespaceAllowedNamespace](docs/NamespaceAllowedNamespace.md)
  - [NamespaceFileRevision](docs/NamespaceFileRevision.md)
  - [NamespaceLight](docs/NamespaceLight.md)
+ - [NodeType](docs/NodeType.md)
  - [Output](docs/Output.md)
  - [OutputControllerTaskOutputInformation](docs/OutputControllerTaskOutputInformation.md)
+ - [OutputType](docs/OutputType.md)
  - [OutputValue](docs/OutputValue.md)
  - [PagedResultsApiGroupSummary](docs/PagedResultsApiGroupSummary.md)
  - [PagedResultsApiLightExecution](docs/PagedResultsApiLightExecution.md)
@@ -641,7 +659,6 @@ Class | Method | HTTP request | Description
  - [PagedResultsAppsControllerApiApp](docs/PagedResultsAppsControllerApiApp.md)
  - [PagedResultsAppsControllerApiAppCatalogItem](docs/PagedResultsAppsControllerApiAppCatalogItem.md)
  - [PagedResultsAssetsControllerApiAsset](docs/PagedResultsAssetsControllerApiAsset.md)
- - [PagedResultsAssetsControllerApiAssetLineageEvent](docs/PagedResultsAssetsControllerApiAssetLineageEvent.md)
  - [PagedResultsAssetsControllerApiAssetUsage](docs/PagedResultsAssetsControllerApiAssetUsage.md)
  - [PagedResultsAuditLogControllerApiAuditLogItem](docs/PagedResultsAuditLogControllerApiAuditLogItem.md)
  - [PagedResultsBlueprint](docs/PagedResultsBlueprint.md)
@@ -702,8 +719,12 @@ Class | Method | HTTP request | Description
  - [Quota](docs/Quota.md)
  - [QuotaBehavior](docs/QuotaBehavior.md)
  - [RBACServiceRoleAssignmentRoleOrigin](docs/RBACServiceRoleAssignmentRoleOrigin.md)
- - [Relation](docs/Relation.md)
  - [Relation1](docs/Relation1.md)
+ - [RelationDirection](docs/RelationDirection.md)
+ - [RelationKind](docs/RelationKind.md)
+ - [RelationOrigin](docs/RelationOrigin.md)
+ - [RelationProvenance](docs/RelationProvenance.md)
+ - [RelationState](docs/RelationState.md)
  - [RelationType](docs/RelationType.md)
  - [ResourceType](docs/ResourceType.md)
  - [ScimResourceType](docs/ScimResourceType.md)

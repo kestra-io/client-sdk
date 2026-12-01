@@ -9,8 +9,8 @@
 |------------ | ------------- | ------------- | -------------|
 |**id** | **String** |  |  |
 |**description** | **String** |  |  [optional] |
-|**value** | [**OutputValue**](OutputValue.md) |  |  |
-|**type** | **Type** |  |  |
+|**value** | [**OutputValue**](OutputValue.md) |  |  [optional] |
+|**type** | **OutputType** |  |  |
 |**displayName** | **String** |  |  [optional] |
 |**required** | **Boolean** |  |  [optional] |
 

@@ -3,6 +3,7 @@ package test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -21,6 +22,10 @@ inputs:
   - id: count
     type: INT
 `, id, namespace)
+}
+
+func inProgressSource(namespace, id string) string {
+	return strings.Replace(reusableInputsSource(namespace, id), "description: shared inputs", "description: in progress", 1)
 }
 
 func TestReusableInputsAPI_All(t *testing.T) {
@@ -161,6 +166,88 @@ inputs:
 		var apiErr *kestra_api_client.ApiError
 		require.ErrorAs(t, err, &apiErr)
 		require.Equal(t, 404, apiErr.StatusCode)
+	})
+
+	t.Run("createOrUpdateReusableInputsTest_draft", func(t *testing.T) {
+		ctx := context.Background()
+		namespace := randomId()
+		id := randomId()
+		published, err := KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputs(ctx, namespace, id, MAIN_TENANT, reusableInputsSource(namespace, id), nil)
+		require.NoError(t, err)
+
+		draft, err := KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputsWithDraft(ctx, namespace, id, MAIN_TENANT, inProgressSource(namespace, id), nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+
+		require.Equal(t, kestra_api_client.PtrBool(false), published.Draft)
+		require.NotEmpty(t, published.GetUpdatedBy())
+		require.Equal(t, kestra_api_client.PtrBool(true), draft.Draft)
+		require.Equal(t, int32(2), draft.GetRevision())
+		require.Equal(t, published.GetUpdatedBy(), draft.GetUpdatedBy())
+	})
+
+	t.Run("reusableInputsTest_skipsDraftsUnlessAllowed", func(t *testing.T) {
+		ctx := context.Background()
+		namespace := randomId()
+		id := randomId()
+		_, err := KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputs(ctx, namespace, id, MAIN_TENANT, reusableInputsSource(namespace, id), nil)
+		require.NoError(t, err)
+		_, err = KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputsWithDraft(ctx, namespace, id, MAIN_TENANT, inProgressSource(namespace, id), nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+
+		forExecution, err := KestraTestClient().ReusableInputs().ReusableInputs(ctx, namespace, id, MAIN_TENANT, nil)
+		require.NoError(t, err)
+		require.Equal(t, int32(1), forExecution.GetRevision())
+		require.False(t, forExecution.GetDraft())
+
+		latest, err := KestraTestClient().ReusableInputs().ReusableInputsWithDraft(ctx, namespace, id, MAIN_TENANT, nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+		require.Equal(t, int32(2), latest.GetRevision())
+		require.True(t, latest.GetDraft())
+		require.Equal(t, "in progress", latest.GetDescription())
+	})
+
+	t.Run("reusableInputsTest_draftsOnly", func(t *testing.T) {
+		ctx := context.Background()
+		namespace := randomId()
+		id := randomId()
+		_, err := KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputsWithDraft(ctx, namespace, id, MAIN_TENANT, reusableInputsSource(namespace, id), nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+
+		_, err = KestraTestClient().ReusableInputs().ReusableInputs(ctx, namespace, id, MAIN_TENANT, nil)
+		var apiErr *kestra_api_client.ApiError
+		require.ErrorAs(t, err, &apiErr)
+		require.Equal(t, 422, apiErr.StatusCode)
+
+		latest, err := KestraTestClient().ReusableInputs().ReusableInputsWithDraft(ctx, namespace, id, MAIN_TENANT, nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+		require.True(t, latest.GetDraft())
+	})
+
+	t.Run("listReusableInputsTest_excludesDraftsOnlyUnlessAllowed", func(t *testing.T) {
+		ctx := context.Background()
+		namespace := randomId()
+		published := randomId()
+		draftsOnly := randomId()
+		_, err := KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputs(ctx, namespace, published, MAIN_TENANT, reusableInputsSource(namespace, published), nil)
+		require.NoError(t, err)
+		_, err = KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputsWithDraft(ctx, namespace, published, MAIN_TENANT, inProgressSource(namespace, published), nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+		_, err = KestraTestClient().ReusableInputs().CreateOrUpdateReusableInputsWithDraft(ctx, namespace, draftsOnly, MAIN_TENANT, reusableInputsSource(namespace, draftsOnly), nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+
+		forExecution, err := KestraTestClient().ReusableInputs().ListReusableInputs(ctx, namespace, MAIN_TENANT, nil, nil)
+		require.NoError(t, err)
+		require.Len(t, forExecution.GetResults(), 1)
+		require.Equal(t, published, forExecution.GetResults()[0].GetId())
+		require.Equal(t, int32(1), forExecution.GetResults()[0].GetRevision())
+
+		withDrafts, err := KestraTestClient().ReusableInputs().ListReusableInputsWithDraft(ctx, namespace, MAIN_TENANT, nil, nil, kestra_api_client.PtrBool(true))
+		require.NoError(t, err)
+		drafts := map[string]bool{}
+		for _, block := range withDrafts.GetResults() {
+			drafts[block.GetId()] = block.GetDraft()
+		}
+		require.Equal(t, map[string]bool{published: true, draftsOnly: true}, drafts)
 	})
 
 	t.Run("listReusableInputsNamespacesTest", func(t *testing.T) {

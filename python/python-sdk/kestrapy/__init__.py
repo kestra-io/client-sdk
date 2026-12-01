@@ -13,6 +13,11 @@ __version__ = "2.0.0-rc1"
 
 # Define package exports
 __all__ = [
+    "CaseTicket",
+    "CasesControllerApiCaseEventSearchResult",
+    "CasesControllerApiCaseEventWithCase",
+    "CasesControllerApiTriggerCase",
+    "CasesControllerCaseTicketRequest",
     "ExecutionsApi",
     "FlowsApi",
     "GroupsApi",
@@ -131,14 +136,22 @@ __all__ = [
     "Asset",
     "AssetFailureBehavior",
     "AssetIdentifier",
-    "AssetTopologyGraph",
-    "AssetTopologyGraphEdge",
-    "AssetTopologyGraphNode",
-    "AssetTopologyGraphNodeNodeType",
+    "AssetRelationGraph",
+    "AssetRelationGraphEdge",
+    "AssetRelationGraphNode",
+    "AssetRelationRef",
+    "AssetWriteSummary",
     "AssetsControllerApiAsset",
-    "AssetsControllerApiAssetLineageEvent",
     "AssetsControllerApiAssetLock",
     "AssetsControllerApiAssetUsage",
+    "AssetsControllerApiParentRequest",
+    "AssetsControllerApiRelation",
+    "AssetsControllerApiRelationGroup",
+    "AssetsControllerApiRelationItem",
+    "AssetsControllerApiRelationNode",
+    "AssetsControllerApiRelationPage",
+    "AssetsControllerApiRelationRequest",
+    "AssetsControllerApiRelationSummary",
     "AssetsControllerAssetLockRequest",
     "AssetsDeclaration",
     "AssetsInOut",
@@ -414,6 +427,7 @@ __all__ = [
     "NamespaceAllowedNamespace",
     "NamespaceFileRevision",
     "NamespaceLight",
+    "NodeType",
     "Notification",
     "NotificationControllerApiMarkAllRead",
     "NotificationControllerApiNotificationHistory",
@@ -422,6 +436,7 @@ __all__ = [
     "Origin",
     "Output",
     "OutputControllerTaskOutputInformation",
+    "OutputType",
     "OutputValue",
     "PageRequest",
     "PagedResultsApiGroupSummary",
@@ -437,7 +452,6 @@ __all__ = [
     "PagedResultsAppsControllerApiApp",
     "PagedResultsAppsControllerApiAppCatalogItem",
     "PagedResultsAssetsControllerApiAsset",
-    "PagedResultsAssetsControllerApiAssetLineageEvent",
     "PagedResultsAssetsControllerApiAssetUsage",
     "PagedResultsAuditLogControllerApiAuditLogItem",
     "PagedResultsBlueprint",
@@ -537,7 +551,11 @@ __all__ = [
     "QuotaLimitControllerApiQuotaLimitResetRequest",
     "RBACServiceRoleAssignmentRoleOrigin",
     "Relation",
-    "Relation1",
+    "RelationDirection",
+    "RelationKind",
+    "RelationOrigin",
+    "RelationProvenance",
+    "RelationState",
     "RelationType",
     "Resolution",
     "Resource",
@@ -625,6 +643,7 @@ __all__ = [
     "TenantControllerSetTenantDefaultDashboardsRequest",
     "TenantInterface",
     "TenantPreferencesSettings",
+    "TenantType",
     "TenantUsage",
     "TestState",
     "TestSuite",
@@ -815,14 +834,22 @@ from kestrapy.models.assertion_run_error import AssertionRunError as AssertionRu
 from kestrapy.models.asset import Asset as Asset
 from kestrapy.models.asset_failure_behavior import AssetFailureBehavior as AssetFailureBehavior
 from kestrapy.models.asset_identifier import AssetIdentifier as AssetIdentifier
-from kestrapy.models.asset_topology_graph import AssetTopologyGraph as AssetTopologyGraph
-from kestrapy.models.asset_topology_graph_edge import AssetTopologyGraphEdge as AssetTopologyGraphEdge
-from kestrapy.models.asset_topology_graph_node import AssetTopologyGraphNode as AssetTopologyGraphNode
-from kestrapy.models.asset_topology_graph_node_node_type import AssetTopologyGraphNodeNodeType as AssetTopologyGraphNodeNodeType
+from kestrapy.models.asset_relation_graph import AssetRelationGraph as AssetRelationGraph
+from kestrapy.models.asset_relation_graph_edge import AssetRelationGraphEdge as AssetRelationGraphEdge
+from kestrapy.models.asset_relation_graph_node import AssetRelationGraphNode as AssetRelationGraphNode
+from kestrapy.models.asset_relation_ref import AssetRelationRef as AssetRelationRef
+from kestrapy.models.asset_write_summary import AssetWriteSummary as AssetWriteSummary
 from kestrapy.models.assets_controller_api_asset import AssetsControllerApiAsset as AssetsControllerApiAsset
-from kestrapy.models.assets_controller_api_asset_lineage_event import AssetsControllerApiAssetLineageEvent as AssetsControllerApiAssetLineageEvent
 from kestrapy.models.assets_controller_api_asset_lock import AssetsControllerApiAssetLock as AssetsControllerApiAssetLock
 from kestrapy.models.assets_controller_api_asset_usage import AssetsControllerApiAssetUsage as AssetsControllerApiAssetUsage
+from kestrapy.models.assets_controller_api_parent_request import AssetsControllerApiParentRequest as AssetsControllerApiParentRequest
+from kestrapy.models.assets_controller_api_relation import AssetsControllerApiRelation as AssetsControllerApiRelation
+from kestrapy.models.assets_controller_api_relation_group import AssetsControllerApiRelationGroup as AssetsControllerApiRelationGroup
+from kestrapy.models.assets_controller_api_relation_item import AssetsControllerApiRelationItem as AssetsControllerApiRelationItem
+from kestrapy.models.assets_controller_api_relation_node import AssetsControllerApiRelationNode as AssetsControllerApiRelationNode
+from kestrapy.models.assets_controller_api_relation_page import AssetsControllerApiRelationPage as AssetsControllerApiRelationPage
+from kestrapy.models.assets_controller_api_relation_request import AssetsControllerApiRelationRequest as AssetsControllerApiRelationRequest
+from kestrapy.models.assets_controller_api_relation_summary import AssetsControllerApiRelationSummary as AssetsControllerApiRelationSummary
 from kestrapy.models.assets_controller_asset_lock_request import AssetsControllerAssetLockRequest as AssetsControllerAssetLockRequest
 from kestrapy.models.assets_declaration import AssetsDeclaration as AssetsDeclaration
 from kestrapy.models.assets_in_out import AssetsInOut as AssetsInOut
@@ -874,13 +901,17 @@ from kestrapy.models.case_templates_controller_api_case_template import CaseTemp
 from kestrapy.models.case_templates_controller_api_subject_ref import CaseTemplatesControllerApiSubjectRef as CaseTemplatesControllerApiSubjectRef
 from kestrapy.models.case_templates_controller_api_subjects import CaseTemplatesControllerApiSubjects as CaseTemplatesControllerApiSubjects
 from kestrapy.models.case_templates_controller_case_template_request import CaseTemplatesControllerCaseTemplateRequest as CaseTemplatesControllerCaseTemplateRequest
+from kestrapy.models.case_ticket import CaseTicket as CaseTicket
 from kestrapy.models.cases_controller_api_case import CasesControllerApiCase as CasesControllerApiCase
 from kestrapy.models.cases_controller_api_case_asset import CasesControllerApiCaseAsset as CasesControllerApiCaseAsset
 from kestrapy.models.cases_controller_api_case_event import CasesControllerApiCaseEvent as CasesControllerApiCaseEvent
+from kestrapy.models.cases_controller_api_case_event_search_result import CasesControllerApiCaseEventSearchResult as CasesControllerApiCaseEventSearchResult
+from kestrapy.models.cases_controller_api_case_event_with_case import CasesControllerApiCaseEventWithCase as CasesControllerApiCaseEventWithCase
 from kestrapy.models.cases_controller_api_case_execution import CasesControllerApiCaseExecution as CasesControllerApiCaseExecution
 from kestrapy.models.cases_controller_api_case_summary import CasesControllerApiCaseSummary as CasesControllerApiCaseSummary
 from kestrapy.models.cases_controller_api_subject_ref import CasesControllerApiSubjectRef as CasesControllerApiSubjectRef
 from kestrapy.models.cases_controller_api_subjects import CasesControllerApiSubjects as CasesControllerApiSubjects
+from kestrapy.models.cases_controller_api_trigger_case import CasesControllerApiTriggerCase as CasesControllerApiTriggerCase
 from kestrapy.models.cases_controller_assign_request import CasesControllerAssignRequest as CasesControllerAssignRequest
 from kestrapy.models.cases_controller_attach_action_request import CasesControllerAttachActionRequest as CasesControllerAttachActionRequest
 from kestrapy.models.cases_controller_attach_asset_request import CasesControllerAttachAssetRequest as CasesControllerAttachAssetRequest
@@ -888,6 +919,7 @@ from kestrapy.models.cases_controller_auto_attach_request import CasesController
 from kestrapy.models.cases_controller_cancel_request import CasesControllerCancelRequest as CasesControllerCancelRequest
 from kestrapy.models.cases_controller_case_create_request import CasesControllerCaseCreateRequest as CasesControllerCaseCreateRequest
 from kestrapy.models.cases_controller_case_from_task_request import CasesControllerCaseFromTaskRequest as CasesControllerCaseFromTaskRequest
+from kestrapy.models.cases_controller_case_ticket_request import CasesControllerCaseTicketRequest as CasesControllerCaseTicketRequest
 from kestrapy.models.cases_controller_case_update_request import CasesControllerCaseUpdateRequest as CasesControllerCaseUpdateRequest
 from kestrapy.models.cases_controller_from_executions_by_query_request import CasesControllerFromExecutionsByQueryRequest as CasesControllerFromExecutionsByQueryRequest
 from kestrapy.models.cases_controller_from_executions_request import CasesControllerFromExecutionsRequest as CasesControllerFromExecutionsRequest
@@ -1098,6 +1130,7 @@ from kestrapy.models.namespace import Namespace as Namespace
 from kestrapy.models.namespace_allowed_namespace import NamespaceAllowedNamespace as NamespaceAllowedNamespace
 from kestrapy.models.namespace_file_revision import NamespaceFileRevision as NamespaceFileRevision
 from kestrapy.models.namespace_light import NamespaceLight as NamespaceLight
+from kestrapy.models.node_type import NodeType as NodeType
 from kestrapy.models.notification import Notification as Notification
 from kestrapy.models.notification_controller_api_mark_all_read import NotificationControllerApiMarkAllRead as NotificationControllerApiMarkAllRead
 from kestrapy.models.notification_controller_api_notification_history import NotificationControllerApiNotificationHistory as NotificationControllerApiNotificationHistory
@@ -1106,6 +1139,7 @@ from kestrapy.models.notification_type import NotificationType as NotificationTy
 from kestrapy.models.origin import Origin as Origin
 from kestrapy.models.output import Output as Output
 from kestrapy.models.output_controller_task_output_information import OutputControllerTaskOutputInformation as OutputControllerTaskOutputInformation
+from kestrapy.models.output_type import OutputType as OutputType
 from kestrapy.models.output_value import OutputValue as OutputValue
 from kestrapy.models.page_request import PageRequest as PageRequest
 from kestrapy.models.paged_results_api_group_summary import PagedResultsApiGroupSummary as PagedResultsApiGroupSummary
@@ -1121,7 +1155,6 @@ from kestrapy.models.paged_results_api_trigger_state import PagedResultsApiTrigg
 from kestrapy.models.paged_results_apps_controller_api_app import PagedResultsAppsControllerApiApp as PagedResultsAppsControllerApiApp
 from kestrapy.models.paged_results_apps_controller_api_app_catalog_item import PagedResultsAppsControllerApiAppCatalogItem as PagedResultsAppsControllerApiAppCatalogItem
 from kestrapy.models.paged_results_assets_controller_api_asset import PagedResultsAssetsControllerApiAsset as PagedResultsAssetsControllerApiAsset
-from kestrapy.models.paged_results_assets_controller_api_asset_lineage_event import PagedResultsAssetsControllerApiAssetLineageEvent as PagedResultsAssetsControllerApiAssetLineageEvent
 from kestrapy.models.paged_results_assets_controller_api_asset_usage import PagedResultsAssetsControllerApiAssetUsage as PagedResultsAssetsControllerApiAssetUsage
 from kestrapy.models.paged_results_audit_log_controller_api_audit_log_item import PagedResultsAuditLogControllerApiAuditLogItem as PagedResultsAuditLogControllerApiAuditLogItem
 from kestrapy.models.paged_results_blueprint import PagedResultsBlueprint as PagedResultsBlueprint
@@ -1221,7 +1254,11 @@ from kestrapy.models.quota_limit import QuotaLimit as QuotaLimit
 from kestrapy.models.quota_limit_controller_api_quota_limit_reset_request import QuotaLimitControllerApiQuotaLimitResetRequest as QuotaLimitControllerApiQuotaLimitResetRequest
 from kestrapy.models.rbac_service_role_assignment_role_origin import RBACServiceRoleAssignmentRoleOrigin as RBACServiceRoleAssignmentRoleOrigin
 from kestrapy.models.relation import Relation as Relation
-from kestrapy.models.relation1 import Relation1 as Relation1
+from kestrapy.models.relation_direction import RelationDirection as RelationDirection
+from kestrapy.models.relation_kind import RelationKind as RelationKind
+from kestrapy.models.relation_origin import RelationOrigin as RelationOrigin
+from kestrapy.models.relation_provenance import RelationProvenance as RelationProvenance
+from kestrapy.models.relation_state import RelationState as RelationState
 from kestrapy.models.relation_type import RelationType as RelationType
 from kestrapy.models.resolution import Resolution as Resolution
 from kestrapy.models.resource import Resource as Resource
@@ -1309,6 +1346,7 @@ from kestrapy.models.tenant_controller_apps_catalog_config_response import Tenan
 from kestrapy.models.tenant_controller_set_tenant_default_dashboards_request import TenantControllerSetTenantDefaultDashboardsRequest as TenantControllerSetTenantDefaultDashboardsRequest
 from kestrapy.models.tenant_interface import TenantInterface as TenantInterface
 from kestrapy.models.tenant_preferences_settings import TenantPreferencesSettings as TenantPreferencesSettings
+from kestrapy.models.tenant_type import TenantType as TenantType
 from kestrapy.models.tenant_usage import TenantUsage as TenantUsage
 from kestrapy.models.test_state import TestState as TestState
 from kestrapy.models.test_suite import TestSuite as TestSuite

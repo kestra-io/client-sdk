@@ -17,7 +17,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.JsonValue;
 import io.kestra.sdk.model.OutputValue;
-import io.kestra.sdk.model.Type;
+import io.kestra.sdk.model.OutputType;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
@@ -40,10 +40,10 @@ public class Output {
   @jakarta.annotation.Nullable  private String description;
 
   public static final String JSON_PROPERTY_VALUE = "value";
-  @jakarta.annotation.Nonnull  private OutputValue value;
+  @jakarta.annotation.Nullable  private OutputValue value;
 
   public static final String JSON_PROPERTY_TYPE = "type";
-  @jakarta.annotation.Nonnull  private Type type;
+  @jakarta.annotation.Nonnull  private OutputType type;
 
   public static final String JSON_PROPERTY_DISPLAY_NAME = "displayName";
   @jakarta.annotation.Nullable  private String displayName;
@@ -102,7 +102,7 @@ public class Output {
     this.description = description;
   }
 
-  public Output value(@jakarta.annotation.Nonnull OutputValue value) {
+  public Output value(@jakarta.annotation.Nullable OutputValue value) {
     
     this.value = value;
     return this;
@@ -112,8 +112,8 @@ public class Output {
    * Get value
    * @return value
    */
-  @jakarta.annotation.Nonnull  @JsonProperty(JSON_PROPERTY_VALUE)
-  @JsonInclude(value = JsonInclude.Include.ALWAYS)
+  @jakarta.annotation.Nullable  @JsonProperty(JSON_PROPERTY_VALUE)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
 
   public OutputValue getValue() {
     return value;
@@ -121,12 +121,12 @@ public class Output {
 
 
   @JsonProperty(JSON_PROPERTY_VALUE)
-  @JsonInclude(value = JsonInclude.Include.ALWAYS)
-  public void setValue(@jakarta.annotation.Nonnull OutputValue value) {
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+  public void setValue(@jakarta.annotation.Nullable OutputValue value) {
     this.value = value;
   }
 
-  public Output type(@jakarta.annotation.Nonnull Type type) {
+  public Output type(@jakarta.annotation.Nonnull OutputType type) {
     
     this.type = type;
     return this;
@@ -139,14 +139,14 @@ public class Output {
   @jakarta.annotation.Nonnull  @JsonProperty(JSON_PROPERTY_TYPE)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
 
-  public Type getType() {
+  public OutputType getType() {
     return type;
   }
 
 
   @JsonProperty(JSON_PROPERTY_TYPE)
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
-  public void setType(@jakarta.annotation.Nonnull Type type) {
+  public void setType(@jakarta.annotation.Nonnull OutputType type) {
     this.type = type;
   }
 
