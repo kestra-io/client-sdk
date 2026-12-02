@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, type TestContext } from 'vitest';
 import { randomId, getSimpleFlowAndId } from './_utils.js';
 import * as Blueprints from '@kestra-io/kestra-sdk/blueprints';
 import type { BlueprintControllerFlowBlueprintCreateOrUpdate, BlueprintControllerKind } from '@kestra-io/kestra-sdk';
@@ -13,6 +13,20 @@ tasks:
 `;
 }
 
+/**
+ * Community FLOW blueprint search. The endpoint proxies to api.kestra.io, which
+ * answers `{}` when it has no catalogue for the server's version (an unreleased
+ * line such as 2.2.0-SNAPSHOT on the develop image) — an upstream data gap, not
+ * an SDK fault, so skip instead of failing.
+ */
+async function communityFlowSearch(skip: TestContext['skip'], size = 5) {
+    const result = await Blueprints.searchBlueprints({ kind: 'FLOW', page: 1, size });
+    if (result.results === undefined && result.total === undefined) {
+        skip('community blueprints upstream has no catalogue for this Kestra version');
+    }
+    return result;
+}
+
 async function createFlowBlueprint() {
     const req: BlueprintControllerFlowBlueprintCreateOrUpdate = {
         title: `test-bp-${randomId()}`,
@@ -23,9 +37,8 @@ async function createFlowBlueprint() {
 }
 
 describe('BlueprintsApi', () => {
-    it('searchBlueprints: returns paged results for FLOW kind', async () => {
-        const kind: BlueprintControllerKind = 'FLOW';
-        const result = await Blueprints.searchBlueprints({ kind, page: 1, size: 5 });
+    it('searchBlueprints: returns paged results for FLOW kind', async ({ skip }) => {
+        const result = await communityFlowSearch(skip);
         expect(result).toBeDefined();
         expect(result.results).toBeDefined();
     });
@@ -153,8 +166,8 @@ describe('BlueprintsApi — community + flow-blueprint helpers', () => {
     const kind: BlueprintControllerKind = 'FLOW';
 
     /** First community FLOW blueprint id, from the community search endpoint. */
-    async function firstCommunityFlowBlueprint() {
-        const search = await Blueprints.searchBlueprints({ kind, page: 1, size: 5 });
+    async function firstCommunityFlowBlueprint(skip: TestContext['skip']) {
+        const search = await communityFlowSearch(skip);
         const first = search.results[0];
         expect(first).toBeDefined();
         expect(typeof first.id).toBe('string');
@@ -162,8 +175,8 @@ describe('BlueprintsApi — community + flow-blueprint helpers', () => {
     }
 
     // Retrieve a single community blueprint (with source) by id + kind
-    it('blueprint: retrieves a community blueprint by id', async () => {
-        const first = await firstCommunityFlowBlueprint();
+    it('blueprint: retrieves a community blueprint by id', async ({ skip }) => {
+        const first = await firstCommunityFlowBlueprint(skip);
         const id = first.id as string;
 
         const bp = await Blueprints.blueprint({ id, kind });
@@ -174,8 +187,8 @@ describe('BlueprintsApi — community + flow-blueprint helpers', () => {
     });
 
     // Retrieve the topology graph of a community blueprint
-    it('blueprintGraph: retrieves a community blueprint graph', async () => {
-        const first = await firstCommunityFlowBlueprint();
+    it('blueprintGraph: retrieves a community blueprint graph', async ({ skip }) => {
+        const first = await firstCommunityFlowBlueprint(skip);
         const id = first.id as string;
 
         const graph = await Blueprints.blueprintGraph({ id, kind });
@@ -186,8 +199,8 @@ describe('BlueprintsApi — community + flow-blueprint helpers', () => {
     });
 
     // Retrieve the YAML source of a community blueprint (text/plain response)
-    it('blueprintSource: retrieves a community blueprint source (yaml)', async () => {
-        const first = await firstCommunityFlowBlueprint();
+    it('blueprintSource: retrieves a community blueprint source (yaml)', async ({ skip }) => {
+        const first = await firstCommunityFlowBlueprint(skip);
         const id = first.id as string;
 
         const source = await Blueprints.blueprintSource({ id, kind });
@@ -198,8 +211,8 @@ describe('BlueprintsApi — community + flow-blueprint helpers', () => {
     });
 
     // Retrieve a single community flow blueprint via the legacy /blueprints/flow/{id} path
-    it('flowBlueprint: retrieves a community flow blueprint by id', async () => {
-        const first = await firstCommunityFlowBlueprint();
+    it('flowBlueprint: retrieves a community flow blueprint by id', async ({ skip }) => {
+        const first = await firstCommunityFlowBlueprint(skip);
         const id = first.id as string;
 
         try {
