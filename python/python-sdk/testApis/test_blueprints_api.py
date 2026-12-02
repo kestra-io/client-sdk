@@ -30,13 +30,20 @@ def _community_search(client, **kwargs):
     That's an infra condition, not an SDK fault, so skip rather than fail —
     matching how test_blueprint_source_basic and the internal-blueprint tests
     already treat unavailable endpoints.
+
+    It also skips when the upstream has no catalogue for the server's version:
+    api.kestra.io answers `{}` for an unreleased line (e.g. 2.2.0-SNAPSHOT on
+    the develop image), so the result has neither `results` nor `total`.
     """
     try:
-        return client.blueprints.search_blueprints(**kwargs)
+        result = client.blueprints.search_blueprints(**kwargs)
     except ApiException as e:
         if e.status in (502, 503, 504):
             pytest.skip(f"community blueprints upstream unavailable: {e.status}")
         raise
+    if getattr(result, "results", None) is None and getattr(result, "total", None) is None:
+        pytest.skip("community blueprints upstream has no catalogue for this Kestra version")
+    return result
 
 
 def test_search_blueprints_flow(client):
