@@ -17,7 +17,9 @@ import io.kestra.sdk.model.AssetsControllerApiRelationPage;
 import io.kestra.sdk.model.AssetsControllerApiRelationRequest;
 import io.kestra.sdk.model.AssetsControllerApiRelationSummary;
 import io.kestra.sdk.model.AssetsControllerAssetLockRequest;
+import io.kestra.sdk.model.AssetsControllerRunDeploymentOperationResponse;
 import io.kestra.sdk.model.BulkResponse;
+import io.kestra.sdk.model.DeploymentOperationServiceOperation;
 import io.kestra.sdk.model.PagedResultsAssetsControllerApiAsset;
 import io.kestra.sdk.model.PagedResultsAssetsControllerApiAssetUsage;
 import io.kestra.sdk.model.QueryFilter;
@@ -107,6 +109,21 @@ public class AssetsApi extends BaseApi {
                 tenantPath(tenant, "assets", id, "lock"),
                 null, queryParams("executionId", executionId), null,
                 null, null, null);
+    }
+
+    // ========================================================================
+    // Deployment operations
+    // ========================================================================
+
+    public AssetsControllerRunDeploymentOperationResponse runDeploymentOperation(
+            @jakarta.annotation.Nonnull String id,
+            @jakarta.annotation.Nonnull DeploymentOperationServiceOperation operation,
+            @jakarta.annotation.Nonnull String tenant) throws ApiException {
+        return invoke("POST",
+                tenantPath(tenant, "assets", id, "operations", operation.getValue()),
+                null, null, null,
+                JSON, null,
+                new TypeReference<>() {});
     }
 
     // ========================================================================
