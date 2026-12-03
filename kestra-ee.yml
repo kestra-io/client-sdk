@@ -36805,14 +36805,17 @@ components:
       type: object
       properties:
         id:
+          title: Identifier of the chart, unique within the dashboard.
           minLength: 1
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*
           type: string
         type:
+          title: Type of the chart, such as `io.kestra.plugin.core.dashboard.chart.TimeSeries`.
           minLength: 1
           pattern: ^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$
           type: string
         chartOptions:
+          title: Title, width and display settings of the chart.
           type: object
     Check:
       required:
@@ -43665,8 +43668,10 @@ components:
       type: object
       properties:
         default:
+          title: Time range the charts show when the dashboard opens, such as `P7D`.
           type: string
         max:
+          title: Longest time range allowed for `default`.
           type: string
     TokenCacheConfig:
       type: object
