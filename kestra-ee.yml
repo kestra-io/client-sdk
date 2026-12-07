@@ -13811,7 +13811,7 @@ paths:
         required: true
       responses:
         '200':
-          description: The case ids with a pending approval the caller is assigned to review
+          description: The case ids with a pending approval the caller is assigned to review, and why the caller may not review the other pending ones
           content:
             application/json:
               schema:
@@ -40681,6 +40681,36 @@ components:
           type: string
           description: The id of the operation tracking the requested cancellations in the notification center, absent when none was requested
           nullable: true
+    CasesController.ApprovalReviewRefusal:
+      type: object
+      properties:
+        caseId:
+          type: string
+          description: The case id
+        reason:
+          description: 'Why the caller may not review it, the first that applies in this order: unavailable link, no review permission, unavailable execution, not an assignee'
+          allOf:
+          - $ref: '#/components/schemas/CasesController.ApprovalReviewRefusalReason'
+        namespace:
+          type: string
+          description: The namespace the review permission is checked on, the case namespace
+        users:
+          type: array
+          description: For NOT_ASSIGNEE, the assigned usernames in assignment order; empty otherwise
+          items:
+            type: string
+        groups:
+          type: array
+          description: For NOT_ASSIGNEE, the assigned group names in assignment order; empty otherwise
+          items:
+            type: string
+    CasesController.ApprovalReviewRefusalReason:
+      type: string
+      description: 'Why the caller may not review it, the first that applies in this order: unavailable link, no review permission, unavailable execution, not an assignee'
+      enum:
+      - NOT_ASSIGNEE
+      - NO_REVIEW_PERMISSION
+      - UNAVAILABLE
     CasesController.ApprovalReviewableResult:
       type: object
       properties:
@@ -40689,6 +40719,11 @@ components:
           description: The ids of the cases whose approval the caller may review
           items:
             type: string
+        refusals:
+          type: array
+          description: Why the caller may not review each other pending approval case they can see
+          items:
+            $ref: '#/components/schemas/CasesController.ApprovalReviewRefusal'
     CasesController.AssignRequest:
       type: object
       properties:
