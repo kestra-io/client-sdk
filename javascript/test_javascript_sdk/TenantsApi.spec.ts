@@ -90,6 +90,17 @@ describe('TenantsApi', () => {
         expect(result).toBeDefined();
     });
 
+    it('tenantStoredConfiguration: returns the stored storage and secrets settings of a tenant', async () => {
+        const id = randomId();
+        await TenantsAdmin.create(makeTenant(id));
+
+        // A tenant created without its own storage or secrets manager stores neither.
+        const result = await Tenants.tenantStoredConfiguration({ id });
+        expect(result).toBeTypeOf('object');
+        expect(Object.keys(result.storageConfiguration ?? {})).toEqual([]);
+        expect(Object.keys(result.secretConfiguration ?? {})).toEqual([]);
+    });
+
     it('appsCatalogConfig: returns apps catalog config for a tenant', async () => {
         const id = randomId();
         await TenantsAdmin.create(makeTenant(id));

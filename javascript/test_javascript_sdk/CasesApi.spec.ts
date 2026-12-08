@@ -353,6 +353,17 @@ describe('CasesApi', () => {
         expect(result.executionId).toBeTruthy();
     });
 
+    it('validateAction: validates the inputs of an attached flow action', async () => {
+        const { id, namespace, flowId } = await createCaseWithFlow();
+        await Cases.attachAction({ id, label: 'remediate', namespace, flowId });
+
+        const result = await Cases.validateAction({ id, namespace, flowId });
+        // Same summary shape as Executions.validateNewExecutionInputs, for the action's flow.
+        expect(result.namespace).toBe(namespace);
+        expect(result.id).toBe(flowId);
+        expect(result.checks ?? []).toEqual([]);
+    });
+
     // ---------- assets ----------
 
     it('attachAsset + assets + detachAsset: links then unlinks an asset', async () => {
