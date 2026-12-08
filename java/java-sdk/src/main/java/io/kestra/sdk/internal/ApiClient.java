@@ -33,6 +33,10 @@ import org.apache.hc.client5.http.impl.cookie.BasicClientCookie;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.util.Timeout;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
@@ -112,6 +116,7 @@ public class ApiClient extends JavaTimeFormatter {
   protected Map<String, Authentication> authentications;
 
   private SSLContext sslContext;
+  private ProxyConfig proxy;
 
   protected ThreadLocal<Integer> lastStatusCode = new ThreadLocal<>();
   protected ThreadLocal<Map<String, List<String>>> lastResponseHeaders = new ThreadLocal<>();
@@ -121,7 +126,7 @@ public class ApiClient extends JavaTimeFormatter {
   // Methods that can have a request body
   protected static List<String> bodyMethods = Arrays.asList("POST", "PUT", "DELETE", "PATCH");
 
-  private static CloseableHttpClient buildHttpClient(int connectMs, int readMs, SSLContext sslContext) {
+  private static CloseableHttpClient buildHttpClient(int connectMs, int readMs, SSLContext sslContext, ProxyConfig proxy) {
     var cmBuilder = PoolingHttpClientConnectionManagerBuilder.create()
         .setDefaultConnectionConfig(connectionConfig(connectMs, readMs));
     if (sslContext != null) {
@@ -130,10 +135,20 @@ public class ApiClient extends JavaTimeFormatter {
     }
     var cm = cmBuilder.build();
 
-    return HttpClients.custom()
+    var builder = HttpClients.custom()
         .setConnectionManager(cm)
-        .setDefaultRequestConfig(requestConfig(readMs))
-        .build();
+        .setDefaultRequestConfig(requestConfig(readMs));
+    if (proxy != null) {
+      builder.setProxy(new HttpHost(proxy.getScheme(), proxy.getHost(), proxy.getPort()));
+      if (proxy.hasCredentials()) {
+        // Scoped to the proxy host:port, so the credentials are never offered to the Kestra server.
+        var provider = new BasicCredentialsProvider();
+        provider.setCredentials(new AuthScope(proxy.getHost(), proxy.getPort()),
+            new UsernamePasswordCredentials(proxy.getUsername(), proxy.getPassword()));
+        builder.setDefaultCredentialsProvider(provider);
+      }
+    }
+    return builder.build();
   }
 
   // An unset (<= 0) timeout must mean "no limit". HttpCore5 otherwise falls back to a
@@ -192,7 +207,7 @@ public class ApiClient extends JavaTimeFormatter {
   }
 
   public ApiClient() {
-    this(buildHttpClient(0, 0, null));
+    this(buildHttpClient(0, 0, null, null));
   }
 
   public static DateFormat buildDefaultDateFormat() {
@@ -499,7 +514,7 @@ public class ApiClient extends JavaTimeFormatter {
    */
    public ApiClient setConnectTimeout(int connectionTimeout) {
      this.connectionTimeout = connectionTimeout;
-     replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext));
+     replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext, this.proxy));
      return this;
    }
 
@@ -521,7 +536,28 @@ public class ApiClient extends JavaTimeFormatter {
    */
   public ApiClient setSslContext(SSLContext sslContext) {
     this.sslContext = sslContext;
-    replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext));
+    replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext, this.proxy));
+    return this;
+  }
+
+  /**
+   * @return The proxy settings, or {@code null} for a direct connection
+   */
+  public ProxyConfig getProxy() {
+    return proxy;
+  }
+
+  /**
+   * Route requests through an HTTP proxy, with optional Basic proxy authentication. {@code null} means a
+   * direct connection. The JVM proxy system properties are not used.
+   * Like the timeout setters, this replaces the underlying HTTP client, including one given through
+   * {@link #ApiClient(CloseableHttpClient)} or {@link #setHttpClient}.
+   * @param proxy Proxy settings, or null for a direct connection
+   * @return API client
+   */
+  public ApiClient setProxy(ProxyConfig proxy) {
+    this.proxy = proxy;
+    replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext, this.proxy));
     return this;
   }
 
@@ -542,7 +578,7 @@ public class ApiClient extends JavaTimeFormatter {
    */
   public ApiClient setReadTimeout(int readTimeout) {
     this.readTimeout = readTimeout;
-    replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext));
+    replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext, this.proxy));
     return this;
   }
 

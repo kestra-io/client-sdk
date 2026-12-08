@@ -899,3 +899,22 @@ var client = KestraClient.builder()
 ```
 
 Hostname verification stays enabled. `ApiClient#setSslContext` does the same on an existing client and, like the timeout setters, replaces its underlying HTTP client.
+
+## Using an HTTP proxy
+
+To reach Kestra through an HTTP proxy, pass the proxy to the builder. The proxy applies to this client only: the JVM `http(s).proxyHost` system properties are not used.
+
+```java
+import io.kestra.sdk.KestraClient;
+
+var client = KestraClient.builder()
+    .url("https://kestra.example.com")
+    .tokenAuth("your-api-token")
+    .proxy("proxy.internal", 3128, "proxy-user", "proxy-password")   // or .proxy("proxy.internal", 3128) without authentication
+    .build();
+```
+
+The proxy credentials (Basic authentication) are only sent to the proxy as `Proxy-Authorization`, never to Kestra, whose own `Authorization` header is unchanged. HTTPS targets are tunnelled with `CONNECT`, and a custom `sslContext` still applies to the Kestra server. The password is kept out of `toString()` and of error messages.
+When the proxy rejects the credentials, an HTTP target fails with an `ApiException` whose code is `407`, and an HTTPS target fails with an `ApiException` (code `0`) caused by `CONNECT refused by proxy`.
+
+`ApiClient#setProxy(ProxyConfig)` does the same on an existing client (`null` means a direct connection) and, like the timeout setters, replaces its underlying HTTP client. Timeouts and the `SSLContext` can be set before or after the proxy. NTLM and Kerberos proxy authentication are not supported.

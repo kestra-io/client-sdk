@@ -63,6 +63,8 @@ Use the `io.kestra.sdk.KestraClient` manually written that gather everything in 
 
 To trust a private CA for one client, see [Trusting a private CA](java/java-sdk/README.md#trusting-a-private-ca).
 
+To reach Kestra through an HTTP proxy, with optional Basic authentication, see [Using an HTTP proxy](java/java-sdk/README.md#using-an-http-proxy).
+
 ## Upgrading from 1.3.x to 2.0.x
 
 2.0.x targets Kestra 2.0. Use the 1.3.x SDK against a Kestra 1.3 server.
