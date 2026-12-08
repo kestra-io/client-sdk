@@ -915,6 +915,6 @@ var client = KestraClient.builder()
 ```
 
 The proxy credentials (Basic authentication) are only sent to the proxy as `Proxy-Authorization`, never to Kestra, whose own `Authorization` header is unchanged. HTTPS targets are tunnelled with `CONNECT`, and a custom `sslContext` still applies to the Kestra server. The password is kept out of `toString()` and of error messages.
-When the proxy rejects the credentials, an HTTP target fails with an `ApiException` whose code is `407`, and an HTTPS target fails with an `ApiException` (code `0`) caused by `CONNECT refused by proxy`.
+The credentials are sent preemptively (no `407` round trip per request). When the proxy rejects them, an HTTP target fails with an `ApiException` whose code is `407` and the message `Proxy authentication failed (HTTP 407) at <host>:<port>: check the proxy username and password`, and an HTTPS target fails with an `ApiException` (code `0`) caused by `CONNECT refused by proxy`.
 
 `ApiClient#setProxy(ProxyConfig)` does the same on an existing client (`null` means a direct connection) and, like the timeout setters, replaces its underlying HTTP client. Timeouts and the `SSLContext` can be set before or after the proxy. NTLM and Kerberos proxy authentication are not supported.

@@ -1,5 +1,6 @@
 package io.kestra.sdk;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -32,9 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,10 +56,11 @@ class KestraClientProxyTest {
     private static final List<Map<String, String>> targetHeaders = new CopyOnWriteArrayList<>();
 
     private AuthProxy proxy;
+    private final List<KestraClient> clients = new CopyOnWriteArrayList<>();
 
     @BeforeAll
     static void startTargets(@TempDir Path dir) throws Exception {
-        httpTarget = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        httpTarget = HttpServer.create(new InetSocketAddress(InetAddress.getByName(LOOPBACK), 0), 0);
         httpTarget.createContext("/", exchange -> {
             record(exchange.getRequestHeaders());
             exchange.getRequestBody().readAllBytes();
@@ -105,7 +105,7 @@ class KestraClientProxyTest {
         trusting = SSLContext.getInstance("TLS");
         trusting.init(null, tmf.getTrustManagers(), null);
 
-        httpsTarget = HttpsServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        httpsTarget = HttpsServer.create(new InetSocketAddress(InetAddress.getByName(LOOPBACK), 0), 0);
         httpsTarget.setHttpsConfigurator(new HttpsConfigurator(serverContext));
         httpsTarget.createContext("/", exchange -> {
             record(exchange.getRequestHeaders());
@@ -118,7 +118,7 @@ class KestraClientProxyTest {
         httpsTarget.start();
     }
 
-    private static void record(com.sun.net.httpserver.Headers headers) {
+    private static void record(Headers headers) {
         var copy = new LinkedHashMap<String, String>();
         headers.forEach((k, v) -> copy.put(k.toLowerCase(), String.join(",", v)));
         targetHeaders.add(copy);
@@ -137,8 +137,17 @@ class KestraClientProxyTest {
     }
 
     @AfterEach
-    void stopProxy() {
+    void stopProxy() throws Exception {
+        for (var client : clients) {
+            client.apiClient().getHttpClient().close();
+        }
+        clients.clear();
         proxy.close();
+    }
+
+    private KestraClient track(KestraClient client) {
+        clients.add(client);
+        return client;
     }
 
     private static String httpUrl() {
@@ -170,58 +179,62 @@ class KestraClientProxyTest {
     }
 
     @Test
-    void httpTarget_authenticatedProxy_succeedsAfter407() throws Exception {
-        var client = KestraClient.builder().url(httpUrl()).tokenAuth("kestra-token")
-            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build();
+    void httpTarget_authenticatedProxy_sendsCredentialsPreemptively() throws Exception {
+        var client = track(KestraClient.builder().url(httpUrl()).tokenAuth("kestra-token")
+            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
 
         call(client);
+        call(client);
 
-        assertEquals(List.of("GET -> 407", "GET -> forwarded"), proxy.log());
+        // No 407 round trip, not even on the first request, and the shared auth cache serves the next ones.
+        assertEquals(List.of("GET -> forwarded", "GET -> forwarded"), proxy.log());
         // Kestra's own header reaches the target, the proxy credentials do not.
-        var headers = targetHeaders.get(0);
+        var headers = targetHeaders.getFirst();
         assertEquals("Bearer kestra-token", headers.get("authorization"));
         assertNull(headers.get("proxy-authorization"));
     }
 
     @Test
-    void httpTarget_postBodyIsResentAfter407() throws Exception {
-        var client = KestraClient.builder().url(httpUrl())
-            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build();
+    void httpTarget_postBodyIsNotSentTwice() throws Exception {
+        var client = track(KestraClient.builder().url(httpUrl())
+            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
 
         client.flows().createFlow("main", "id: f\nnamespace: ns\n");
 
-        assertEquals(List.of("POST -> 407", "POST -> forwarded"), proxy.log());
+        assertEquals(List.of("POST -> forwarded"), proxy.log());
         assertEquals("id: f\nnamespace: ns\n", proxy.lastForwardedBody());
     }
 
     @Test
     void httpTarget_wrongCredentials_failsWith407() {
-        var client = KestraClient.builder().url(httpUrl())
-            .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build();
+        var client = track(KestraClient.builder().url(httpUrl())
+            .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build());
 
         var failure = failure(client);
 
         var e = assertInstanceOf(ApiException.class, failure);
         assertEquals(407, e.getCode());
+        assertEquals("Proxy authentication failed (HTTP 407) at " + LOOPBACK + ":" + proxy.port()
+            + ": check the proxy username and password", e.getMessage());
         assertNoPassword(failure);
         assertTrue(targetHeaders.isEmpty());
     }
 
     @Test
     void httpsTarget_authenticatedProxy_tunnelsWithCustomSslContext() throws Exception {
-        var client = KestraClient.builder().url(httpsUrl()).sslContext(trusting)
-            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build();
+        var client = track(KestraClient.builder().url(httpsUrl()).sslContext(trusting)
+            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
 
         call(client);
 
-        assertEquals(List.of("CONNECT -> 407", "CONNECT -> tunnel"), proxy.log());
-        assertNull(targetHeaders.get(0).get("proxy-authorization"));
+        assertEquals(List.of("CONNECT -> tunnel"), proxy.log());
+        assertNull(targetHeaders.getFirst().get("proxy-authorization"));
     }
 
     @Test
     void httpsTarget_wrongCredentials_failsNamingTheProxyRefusal() {
-        var client = KestraClient.builder().url(httpsUrl()).sslContext(trusting)
-            .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build();
+        var client = track(KestraClient.builder().url(httpsUrl()).sslContext(trusting)
+            .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build());
 
         var failure = failure(client);
 
@@ -240,18 +253,18 @@ class KestraClientProxyTest {
     void unauthenticatedProxy_works() throws Exception {
         proxy.close();
         proxy = new AuthProxy(null, null);
-        call(KestraClient.builder().url(httpUrl()).proxy(LOOPBACK, proxy.port()).build());
+        call(track(KestraClient.builder().url(httpUrl()).proxy(LOOPBACK, proxy.port()).build()));
         assertEquals(List.of("GET -> forwarded"), proxy.log());
     }
 
     @Test
     void proxy_survivesTimeoutAndSslContextRebuilds() throws Exception {
         // build() applies the proxy first, then the timeouts and the SSLContext.
-        var client = KestraClient.builder().url(httpsUrl())
+        var client = track(KestraClient.builder().url(httpsUrl())
             .proxy(LOOPBACK, proxy.port(), USER, PASSWORD)
-            .connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(5)).sslContext(trusting).build();
+            .connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(5)).sslContext(trusting).build());
         call(client);
-        assertEquals(List.of("CONNECT -> 407", "CONNECT -> tunnel"), proxy.log());
+        assertEquals(List.of("CONNECT -> tunnel"), proxy.log());
 
         // Setters called after the proxy rebuild the HTTP client again.
         proxy.log().clear();
@@ -261,12 +274,12 @@ class KestraClientProxyTest {
         apiClient.setSslContext(trusting);
         assertNotNull(apiClient.getProxy());
         call(client);
-        assertEquals(List.of("CONNECT -> 407", "CONNECT -> tunnel"), proxy.log());
+        assertEquals(List.of("CONNECT -> tunnel"), proxy.log());
     }
 
     @Test
     void setProxyNull_returnsToDirectConnection() throws Exception {
-        var client = KestraClient.builder().url(httpUrl()).proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build();
+        var client = track(KestraClient.builder().url(httpUrl()).proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
         client.apiClient().setProxy(null);
         call(client);
         assertTrue(proxy.log().isEmpty());
@@ -290,11 +303,13 @@ class KestraClientProxyTest {
     private static final class AuthProxy implements AutoCloseable {
         private final ServerSocket server;
         private final String expected;
-        private final List<String> log = Collections.synchronizedList(new ArrayList<>());
+        private final List<String> log = new CopyOnWriteArrayList<>();
         private volatile String lastBody;
+        private final List<Socket> sockets = new CopyOnWriteArrayList<>();
+        private final HttpClient upstream = HttpClient.newHttpClient();
 
         AuthProxy(String user, String password) throws IOException {
-            this.server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+            this.server = new ServerSocket(0, 50, InetAddress.getByName(LOOPBACK));
             this.expected = user == null ? null
                 : "Basic " + Base64.getEncoder().encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
             var acceptor = new Thread(this::acceptLoop, "test-proxy");
@@ -318,6 +333,7 @@ class KestraClientProxyTest {
             while (!server.isClosed()) {
                 try {
                     var socket = server.accept();
+                    sockets.add(socket);
                     var t = new Thread(() -> handle(socket));
                     t.setDaemon(true);
                     t.start();
@@ -375,7 +391,7 @@ class KestraClientProxyTest {
                     request.header(k, v);
                 }
             });
-            var response = HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            var response = upstream.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             out.write(("HTTP/1.1 " + response.statusCode() + " OK\r\nContent-Type: application/json\r\nContent-Length: "
                 + response.body().length + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
             out.write(response.body());
@@ -422,6 +438,14 @@ class KestraClientProxyTest {
             } catch (IOException ignored) {
                 // already closed
             }
+            for (var socket : sockets) {
+                try {
+                    socket.close();
+                } catch (IOException ignored) {
+                    // already closed
+                }
+            }
+            upstream.close();
         }
     }
 }

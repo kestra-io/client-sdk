@@ -34,6 +34,9 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuil
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
 import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.impl.auth.BasicAuthCache;
+import org.apache.hc.client5.http.impl.auth.BasicScheme;
+import org.apache.hc.client5.http.auth.AuthCache;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.core5.http.HttpHost;
@@ -117,6 +120,9 @@ public class ApiClient extends JavaTimeFormatter {
 
   private SSLContext sslContext;
   private ProxyConfig proxy;
+  // httpclient5 keeps the auth cache on the per-request context; this one is shared by all requests so the
+  // proxy credentials are sent preemptively instead of paying a 407 round trip (and a resent body) each time.
+  private volatile AuthCache proxyAuthCache;
 
   protected ThreadLocal<Integer> lastStatusCode = new ThreadLocal<>();
   protected ThreadLocal<Map<String, List<String>>> lastResponseHeaders = new ThreadLocal<>();
@@ -164,6 +170,24 @@ public class ApiClient extends JavaTimeFormatter {
     return RequestConfig.custom()
         .setResponseTimeout(toTimeout(readMs))
         .build();
+  }
+
+  private static AuthCache buildProxyAuthCache(ProxyConfig proxy) {
+    if (proxy == null || !proxy.hasCredentials()) {
+      return null;
+    }
+    var scheme = new BasicScheme();
+    scheme.initPreemptive(new UsernamePasswordCredentials(proxy.getUsername(), proxy.getPassword()));
+    var cache = new BasicAuthCache();
+    cache.put(new HttpHost(proxy.getScheme(), proxy.getHost(), proxy.getPort()), scheme);
+    return cache;
+  }
+
+  private void applyProxyAuthCache(HttpClientContext context) {
+    var cache = this.proxyAuthCache;
+    if (cache != null) {
+      context.setAuthCache(cache);
+    }
   }
 
   private static Timeout toTimeout(int ms) {
@@ -557,6 +581,7 @@ public class ApiClient extends JavaTimeFormatter {
    */
   public ApiClient setProxy(ProxyConfig proxy) {
     this.proxy = proxy;
+    this.proxyAuthCache = buildProxyAuthCache(proxy);
     replaceHttpClient(buildHttpClient(this.connectionTimeout, this.readTimeout, this.sslContext, this.proxy));
     return this;
   }
@@ -1338,6 +1363,11 @@ public class ApiClient extends JavaTimeFormatter {
     } else {
       HttpEntity entity = response.getEntity();
       String message = entity != null ? EntityUtils.toString(entity) : "HTTP " + statusCode;
+      if (statusCode == HttpStatus.SC_PROXY_AUTHENTICATION_REQUIRED && proxy != null) {
+        // The proxy body is often empty or an HTML page: say what failed and what to check instead.
+        throw new ApiException("Proxy authentication failed (HTTP 407) at " + proxy.getHost() + ":" + proxy.getPort()
+            + ": check the proxy username and password", statusCode, responseHeaders, message);
+      }
       throw new ApiException(message, statusCode, responseHeaders, message);
     }
   }
@@ -1410,6 +1440,7 @@ public class ApiClient extends JavaTimeFormatter {
 
     HttpClientContext context = HttpClientContext.create();
     context.setCookieStore(store);
+    applyProxyAuthCache(context);
 
     ContentType contentTypeObj = getContentType(contentType);
     boolean isMultipart = contentTypeObj != null
@@ -1518,6 +1549,7 @@ public class ApiClient extends JavaTimeFormatter {
 
     HttpClientContext context = HttpClientContext.create();
     context.setCookieStore(store);
+    applyProxyAuthCache(context);
 
     try {
       return httpClient.execute(request, context);
