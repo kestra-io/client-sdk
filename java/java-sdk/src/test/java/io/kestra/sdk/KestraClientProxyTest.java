@@ -250,6 +250,17 @@ class KestraClientProxyTest {
     }
 
     @Test
+    void httpTarget_proxyWithoutCredentials_failsAskingForThem() {
+        var client = track(KestraClient.builder().url(httpUrl()).proxy(LOOPBACK, proxy.port()).build());
+
+        var e = assertInstanceOf(ApiException.class, failure(client));
+        assertEquals(407, e.getCode());
+        assertEquals("Proxy authentication failed (HTTP 407) at " + LOOPBACK + ":" + proxy.port()
+            + ": the proxy requires authentication, configure a proxy username and password", e.getMessage());
+        assertTrue(targetHeaders.isEmpty());
+    }
+
+    @Test
     void unauthenticatedProxy_works() throws Exception {
         proxy.close();
         proxy = new AuthProxy(null, null);

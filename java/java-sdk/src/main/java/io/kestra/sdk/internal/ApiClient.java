@@ -1366,7 +1366,10 @@ public class ApiClient extends JavaTimeFormatter {
       if (statusCode == HttpStatus.SC_PROXY_AUTHENTICATION_REQUIRED && proxy != null) {
         // The proxy body is often empty or an HTML page: say what failed and what to check instead.
         throw new ApiException("Proxy authentication failed (HTTP 407) at " + proxy.getHost() + ":" + proxy.getPort()
-            + ": check the proxy username and password", statusCode, responseHeaders, message);
+            + (proxy.hasCredentials()
+                ? ": check the proxy username and password"
+                : ": the proxy requires authentication, configure a proxy username and password"),
+            statusCode, responseHeaders, message);
       }
       throw new ApiException(message, statusCode, responseHeaders, message);
     }
