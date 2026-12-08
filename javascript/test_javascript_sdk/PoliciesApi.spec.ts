@@ -105,6 +105,31 @@ describe('PoliciesApi (instance scope)', () => {
         expect(typeof result.total).toBe('number');
     });
 
+    it('validateInstancePolicy: accepts a valid source and reports an invalid one', async () => {
+        const valid = await Policies.validateInstancePolicy({ body: policySource(`test-validate-instance-policy-${randomId()}`) });
+        expect(valid.errors ?? []).toEqual([]);
+
+        const invalid = await Policies.validateInstancePolicy({ body: 'displayName: no id nor rules\n' });
+        expect(invalid.errors?.length).toBeGreaterThan(0);
+    });
+
+    it('exportInstancePolicies + exportInstancePoliciesByIds: exports policies as YAML', async () => {
+        const id = `test-export-instance-policy-${randomId()}`;
+        await Policies.createInstancePolicy({ body: policySource(id) });
+
+        expect(await asText(await Policies.exportInstancePolicies())).toContain(id);
+        expect(await asText(await Policies.exportInstancePoliciesByIds({ body: [id] }))).toContain(id);
+    });
+
+    it('deleteInstancePolicy: removes a policy', async () => {
+        const id = `test-delete-one-instance-policy-${randomId()}`;
+        await Policies.createInstancePolicy({ body: policySource(id) });
+
+        await Policies.deleteInstancePolicy({ id });
+
+        await expect(() => Policies.instancePolicy({ id })).rejects.toThrow();
+    });
+
     it('deleteInstancePoliciesByIds: removes a policy', async () => {
         const id = `test-delete-instance-policy-${randomId()}`;
         await Policies.createInstancePolicy({ body: policySource(id) });
@@ -174,6 +199,38 @@ describe('PoliciesApi (namespace scope)', () => {
         await expect(() => Policies.namespacePolicy({ namespace: ns.id, id })).rejects.toThrow();
     });
 
+    it('validateNamespacePolicy: accepts a valid source and reports an invalid one', async () => {
+        const ns = await createTestNamespace();
+
+        const valid = await Policies.validateNamespacePolicy({
+            namespace: ns.id,
+            body: policySource(`test-validate-namespace-policy-${randomId()}`),
+        });
+        expect(valid.errors ?? []).toEqual([]);
+
+        const invalid = await Policies.validateNamespacePolicy({ namespace: ns.id, body: 'displayName: no id nor rules\n' });
+        expect(invalid.errors?.length).toBeGreaterThan(0);
+    });
+
+    it('exportNamespacePolicies + exportNamespacePoliciesByIds: exports a namespace\'s policies as YAML', async () => {
+        const ns = await createTestNamespace();
+        const id = `test-export-namespace-policy-${randomId()}`;
+        await Policies.createNamespacePolicy({ namespace: ns.id, body: policySource(id) });
+
+        expect(await asText(await Policies.exportNamespacePolicies({ namespace: ns.id }))).toContain(id);
+        expect(await asText(await Policies.exportNamespacePoliciesByIds({ namespace: ns.id, body: [id] }))).toContain(id);
+    });
+
+    it('deleteNamespacePoliciesByIds: removes namespace-scope policies', async () => {
+        const ns = await createTestNamespace();
+        const id = `test-delete-namespace-policies-${randomId()}`;
+        await Policies.createNamespacePolicy({ namespace: ns.id, body: policySource(id) });
+
+        await Policies.deleteNamespacePoliciesByIds({ namespace: ns.id, body: [id] });
+
+        await expect(() => Policies.namespacePolicy({ namespace: ns.id, id })).rejects.toThrow();
+    });
+
     it('previewPolicies: reports a violation for a flow missing a required property', async () => {
         const ns = await createTestNamespace();
         const policyId = `test-preview-policy-${randomId()}`;
@@ -219,6 +276,50 @@ describe('PoliciesApi (tenant scope)', () => {
         // The export is declared `format: binary`, so the SDK hands back a Blob.
         const exported = await asText(await Policies.exportTenantPolicies());
         expect(exported).toContain(id);
+    });
+
+    it('exportTenantPoliciesByIds: exports the given tenant-scope policies as YAML', async () => {
+        const id = `test-export-by-ids-policy-${randomId()}`;
+        await Policies.createTenantPolicy({ body: policySource(id) });
+
+        expect(await asText(await Policies.exportTenantPoliciesByIds({ body: [id] }))).toContain(id);
+    });
+
+    it('validateTenantPolicy: accepts a valid source and reports an invalid one', async () => {
+        const valid = await Policies.validateTenantPolicy({ body: policySource(`test-validate-tenant-policy-${randomId()}`) });
+        expect(valid.errors ?? []).toEqual([]);
+
+        const invalid = await Policies.validateTenantPolicy({ body: 'displayName: no id nor rules\n' });
+        expect(invalid.errors?.length).toBeGreaterThan(0);
+    });
+
+    it('updateTenantPolicy: updates displayName and enforcement', async () => {
+        const id = `test-update-tenant-policy-${randomId()}`;
+        await Policies.createTenantPolicy({ body: policySource(id) });
+
+        const updated = await Policies.updateTenantPolicy({
+            id,
+            body: policySource(id, { displayName: 'Updated tenant policy', enforcement: 'ACTIVE' }),
+        });
+        expect(updated.displayName).toBe('Updated tenant policy');
+        expect(updated.enforcement).toBe('ACTIVE');
+    });
+
+    it('evaluateTenantPolicy: dry-runs the policy against flows in the tenant', async () => {
+        const id = `test-evaluate-tenant-policy-${randomId()}`;
+        await Policies.createTenantPolicy({ body: policySource(id) });
+
+        const result = await Policies.evaluateTenantPolicy({ id, page: 1, size: 10 });
+        expect(typeof result.total).toBe('number');
+    });
+
+    it('deleteTenantPolicy: removes a tenant-scope policy', async () => {
+        const id = `test-delete-one-tenant-policy-${randomId()}`;
+        await Policies.createTenantPolicy({ body: policySource(id) });
+
+        await Policies.deleteTenantPolicy({ id });
+
+        await expect(() => Policies.tenantPolicy({ id })).rejects.toThrow();
     });
 
     it('importPolicies: imports a policy from a YAML document', async () => {
