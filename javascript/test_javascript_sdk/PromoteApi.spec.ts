@@ -186,9 +186,10 @@ describe('PromoteApi (promoting to the instance itself)', () => {
             mode: 'SERVER',
             sourceRevision: 1,
             sourceSource: source,
-            targetRevision: 1,
             targetSource: source,
         });
+        // The flow did not exist on the target before this promote, so there is no prior target revision.
+        expect(diff.targetRevision).toBeUndefined();
     });
 
     it('promoteByIds + targetFlowHashes + targetFlowSource: promotes by id, then reads the copy on the target', async () => {
