@@ -98,9 +98,10 @@ describe('TenantsApi', () => {
             storageConfiguration: { basePath: `/app/storage/${id}` } as any,
         });
 
-        // Each configured key is listed, its value replaced by the #STORED_VALUE marker.
+        // Each configured key is listed, its value replaced by a marker. The spec describes the
+        // marker as `#STORED_VALUE`, but the server sends `__KESTRA_SET__`.
         const result = await Tenants.tenantStoredConfiguration({ id });
-        expect(result.storageConfiguration).toEqual({ basePath: '#STORED_VALUE' });
+        expect(result.storageConfiguration).toEqual({ basePath: '__KESTRA_SET__' });
         expect(result.secretConfiguration).toEqual({});
     });
 

@@ -35,6 +35,15 @@ async function createFlow() {
     return { namespace, flowId, source };
 }
 
+/**
+ * The target as read back: create answers timestamps in nanoseconds, while a stored
+ * target comes back truncated to microseconds.
+ */
+function asStored<T extends { createdAt?: string; updatedAt?: string }>(target: T): T {
+    const micros = (t?: string) => t?.replace(/(\.\d{6})\d+Z$/, '$1Z');
+    return { ...target, createdAt: micros(target.createdAt), updatedAt: micros(target.updatedAt) };
+}
+
 const UNREACHABLE_HOST = 'unreachable.invalid';
 
 /** A SERVER-mode target pointing at a host that does not resolve. */
@@ -72,10 +81,10 @@ describe('PromoteApi (promotion targets)', () => {
         });
         expect(created).not.toHaveProperty('apiToken');
 
-        expect(await Promote.promotionTarget({ id })).toEqual(created);
+        expect(await Promote.promotionTarget({ id })).toEqual(asStored(created));
 
         const listed = await Promote.listPromotionTargets({ page: 1, size: 1000 });
-        expect(listed.results.find(t => t.id === id)).toEqual(created);
+        expect(listed.results.find(t => t.id === id)).toEqual(asStored(created));
 
         const updated = await Promote.updatePromotionTarget({
             id,
@@ -95,7 +104,7 @@ describe('PromoteApi (promotion targets)', () => {
             disabled: true,
             gate: true,
         });
-        expect(await Promote.promotionTarget({ id })).toEqual(updated);
+        expect(await Promote.promotionTarget({ id })).toEqual(asStored(updated));
 
         await Promote.deletePromotionTarget({ id });
         await expectStatus(Promote.promotionTarget({ id }), 404);

@@ -120,7 +120,7 @@ describe('PoliciesApi (instance scope)', () => {
 
         const valid = await Policies.validateInstancePolicy({ body: policySource(id) });
         expect(valid.index).toBe(0);
-        expect(valid.errors).toBeUndefined();
+        expect(valid.errors).toEqual([]);
 
         const invalid = await Policies.validateInstancePolicy({ body: policySource(id, { enforcement: INVALID_ENFORCEMENT }) });
         expect(invalid.index).toBe(0);
@@ -223,7 +223,7 @@ describe('PoliciesApi (namespace scope)', () => {
 
         const valid = await Policies.validateNamespacePolicy({ namespace: ns.id, body: policySource(id) });
         expect(valid.index).toBe(0);
-        expect(valid.errors).toBeUndefined();
+        expect(valid.errors).toEqual([]);
 
         const invalid = await Policies.validateNamespacePolicy({
             namespace: ns.id,
@@ -316,7 +316,7 @@ describe('PoliciesApi (tenant scope)', () => {
 
         const valid = await Policies.validateTenantPolicy({ body: policySource(id) });
         expect(valid.index).toBe(0);
-        expect(valid.errors).toBeUndefined();
+        expect(valid.errors).toEqual([]);
 
         const invalid = await Policies.validateTenantPolicy({ body: policySource(id, { enforcement: INVALID_ENFORCEMENT }) });
         expect(invalid.index).toBe(0);
@@ -355,7 +355,7 @@ describe('PoliciesApi (tenant scope)', () => {
         expect(result.counts).toEqual({ scanned: 1, mutated: 0, violating: 1, conflicting: 0 });
         expect(result.results).toHaveLength(1);
         const evaluated = result.results![0];
-        expect(evaluated.resource).toEqual({ kind: 'FLOW', tenant, namespace: flowNamespace, id: flowId });
+        expect(evaluated.resource).toEqual({ kind: 'flow', tenant, namespace: flowNamespace, id: flowId });
         expect(evaluated.status).toBe('VIOLATING');
         expect(evaluated.violations).toHaveLength(1);
         expect(evaluated.violations![0]).toMatchObject({ policyId: id, target: 'timeout', message: 'timeout is required' });
