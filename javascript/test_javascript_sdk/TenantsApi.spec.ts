@@ -90,6 +90,22 @@ describe('TenantsApi', () => {
         expect(result).toBeDefined();
     });
 
+    it('tenantStoredConfiguration: masks the stored storage settings of a tenant', async () => {
+        const id = randomId();
+        await TenantsAdmin.create({
+            ...makeTenant(id),
+            storageType: 'local',
+            storageConfiguration: { basePath: `/app/storage/${id}` } as any,
+        });
+
+        // Each configured key is listed, its value replaced by a marker. The spec describes the
+        // marker as `#STORED_VALUE`, but the server sends `__KESTRA_SET__`.
+        const result = await Tenants.tenantStoredConfiguration({ id });
+        expect(result.storageConfiguration).toEqual({ basePath: '__KESTRA_SET__' });
+        // No secrets manager was configured on this tenant, so the field is absent.
+        expect(result.secretConfiguration).toBeUndefined();
+    });
+
     it('appsCatalogConfig: returns apps catalog config for a tenant', async () => {
         const id = randomId();
         await TenantsAdmin.create(makeTenant(id));

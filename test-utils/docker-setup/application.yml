@@ -22,6 +22,10 @@ kestra:
   ee:
     tenants:
       enabled: true
+    # The JS promote tests use this instance as its own SERVER-mode promotion
+    # target, reached over plain http inside the container.
+    promote:
+      allow-insecure-url: true
 micronaut:
   security:
     # EE needs the SecurityFilter to read the JWT cookie / Bearer tokens and
