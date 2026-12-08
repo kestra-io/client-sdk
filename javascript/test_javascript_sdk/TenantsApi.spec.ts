@@ -102,7 +102,8 @@ describe('TenantsApi', () => {
         // marker as `#STORED_VALUE`, but the server sends `__KESTRA_SET__`.
         const result = await Tenants.tenantStoredConfiguration({ id });
         expect(result.storageConfiguration).toEqual({ basePath: '__KESTRA_SET__' });
-        expect(result.secretConfiguration).toEqual({});
+        // No secrets manager was configured on this tenant, so the field is absent.
+        expect(result.secretConfiguration).toBeUndefined();
     });
 
     it('appsCatalogConfig: returns apps catalog config for a tenant', async () => {
