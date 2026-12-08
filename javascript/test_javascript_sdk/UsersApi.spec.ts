@@ -99,6 +99,27 @@ describe('UsersApi', () => {
         await Users.deleteUser({ id: user.id });
     });
 
+    it('delete_users_by_ids: Delete several users in one call', async () => {
+        const first = await Users.createUser({ email: `test_delete_users_by_ids_${randomId()}@kestra.io` });
+        const second = await Users.createUser({ email: `test_delete_users_by_ids_${randomId()}@kestra.io` });
+
+        const result = await Users.deleteUsersByIds({ ids: [first.id!, second.id!] });
+
+        expect(result).toEqual({ count: 2 });
+        await expect(Users.user({ id: first.id! })).rejects.toThrow();
+        await expect(Users.user({ id: second.id! })).rejects.toThrow();
+    });
+
+    it('delete_users_by_ids: Rejects the whole request when an id is unknown', async () => {
+        const user = await Users.createUser({ email: `test_delete_users_by_ids_${randomId()}@kestra.io` });
+
+        await expect(Users.deleteUsersByIds({ ids: [user.id!, `missing_${randomId()}`] })).rejects.toThrow();
+
+        // Nothing was deleted: the known user is still there.
+        const fetched = await Users.user({ id: user.id! });
+        expect(fetched.id).toBe(user.id);
+    });
+
     it('delete_user: Delete a user', async () => {
         const base = `test_delete_user_${randomId()}`;
         const user = await Users.createUser({ email: `${base}@kestra.io` });

@@ -104,6 +104,36 @@ describe('NamespacesApi', () => {
         expect(variables && typeof variables === 'object').toBeTruthy();
     });
 
+    it('variables_by_namespace: Lists the variables of each level, from the root down', async () => {
+        const root = `test_variables_by_namespace_${randomId()}`;
+        const child = `${root}.child`;
+        await Namespaces.createNamespace({ id: root, deleted: false, variables: { level: 'root', shared: 'from-root' } as any });
+        await Namespaces.createNamespace({ id: child, deleted: false, variables: { level: 'child' } as any });
+
+        const result = await Namespaces.variablesByNamespace({ id: child });
+
+        expect(result.namespaces).toEqual([
+            { namespace: root, variables: { level: 'root', shared: 'from-root' } },
+            { namespace: child, variables: { level: 'child' } },
+        ]);
+    });
+
+    it('stored_configuration: Masks the stored storage settings of a namespace', async () => {
+        const nsId = `test_stored_configuration_${randomId()}`;
+        await Namespaces.createNamespace({
+            id: nsId,
+            deleted: false,
+            storageType: 'local',
+            storageConfiguration: { basePath: `/app/storage/${nsId}` } as any,
+        });
+
+        // Each configured key is listed, its value replaced by the marker the server sends.
+        const result = await Namespaces.storedConfiguration({ id: nsId });
+        expect(result.storageConfiguration).toEqual({ basePath: '__KESTRA_SET__' });
+        // No secrets manager was configured on this namespace, so the field is absent.
+        expect(result.secretConfiguration).toBeUndefined();
+    });
+
     it('list_namespace_secrets: Get secrets for a namespace (with filter)', async () => {
         const nsId = `test_list_namespace_secrets_${randomId()}`;
         const ns = await Namespaces.createNamespace({ id: nsId, deleted: false });

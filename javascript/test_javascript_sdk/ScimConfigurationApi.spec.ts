@@ -41,9 +41,15 @@ describe('ScimConfigurationApi', () => {
         expect(result).toBeDefined();
     });
 
-    it.skip('serviceProviderConfiguration: returns SCIM service provider config', async () => {
+    it('serviceProviderConfiguration: advertises bulk and password change as unsupported', async () => {
         const integration = await createScimIntegration();
         const result = await ScimConfiguration.serviceProviderConfiguration({ integration });
-        expect(result).toBeDefined();
+
+        // Fixed by ServiceProviderConfigController: Kestra implements neither SCIM bulk
+        // operations nor password changes, and lists no authentication scheme.
+        expect(result.bulk).toEqual({ supported: false, maxOperations: 1000, maxPayloadSize: 1048576 });
+        expect(result.changePassword).toEqual({ supported: false });
+        expect(result.authenticationSchemes).toEqual([]);
+        expect(result.meta?.resourceType).toBe('ServiceProviderConfig');
     });
 });
