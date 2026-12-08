@@ -354,14 +354,38 @@ describe('CasesApi', () => {
     });
 
     it('validateAction: validates the inputs of an attached flow action', async () => {
-        const { id, namespace, flowId } = await createCaseWithFlow();
+        const namespace = `cases.test.${randomId()}`;
+        const flowId = randomId();
+        await Flows.createFlow({
+            body: `id: ${flowId}
+namespace: ${namespace}
+
+inputs:
+  - id: reason
+    type: STRING
+    defaults: approved
+
+tasks:
+  - id: hello
+    type: io.kestra.plugin.core.log.Log
+    message: "{{ inputs.reason }}"
+`,
+        });
+        const id = (await createCase({ namespace })).id ?? '';
         await Cases.attachAction({ id, label: 'remediate', namespace, flowId });
 
         const result = await Cases.validateAction({ id, namespace, flowId });
-        // Same summary shape as Executions.validateNewExecutionInputs, for the action's flow.
+        // Same summary as Executions.validateNewExecutionInputs, for the action's flow:
+        // no input sent, so `reason` resolves to its declared default.
         expect(result.namespace).toBe(namespace);
         expect(result.id).toBe(flowId);
-        expect(result.checks ?? []).toEqual([]);
+        expect(result.checks).toEqual([]);
+        expect(result.inputs).toHaveLength(1);
+        expect(result.inputs[0].input.id).toBe('reason');
+        expect(result.inputs[0].input.type).toBe('STRING');
+        expect(result.inputs[0].value).toBe('approved');
+        expect(result.inputs[0].isDefault).toBe(true);
+        expect(result.inputs[0].errors).toEqual([]);
     });
 
     // ---------- assets ----------

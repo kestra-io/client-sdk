@@ -90,15 +90,18 @@ describe('TenantsApi', () => {
         expect(result).toBeDefined();
     });
 
-    it('tenantStoredConfiguration: returns the stored storage and secrets settings of a tenant', async () => {
+    it('tenantStoredConfiguration: masks the stored storage settings of a tenant', async () => {
         const id = randomId();
-        await TenantsAdmin.create(makeTenant(id));
+        await TenantsAdmin.create({
+            ...makeTenant(id),
+            storageType: 'local',
+            storageConfiguration: { basePath: `/app/storage/${id}` } as any,
+        });
 
-        // A tenant created without its own storage or secrets manager stores neither.
+        // Each configured key is listed, its value replaced by the #STORED_VALUE marker.
         const result = await Tenants.tenantStoredConfiguration({ id });
-        expect(result).toBeTypeOf('object');
-        expect(Object.keys(result.storageConfiguration ?? {})).toEqual([]);
-        expect(Object.keys(result.secretConfiguration ?? {})).toEqual([]);
+        expect(result.storageConfiguration).toEqual({ basePath: '#STORED_VALUE' });
+        expect(result.secretConfiguration).toEqual({});
     });
 
     it('appsCatalogConfig: returns apps catalog config for a tenant', async () => {
