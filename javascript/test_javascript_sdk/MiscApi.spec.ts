@@ -84,6 +84,34 @@ describe('MiscApi', () => {
         expect(Array.isArray(result.EXECUTION)).toBe(true);
     });
 
+    it('listPermissionScopes: returns the scope of each action of each resource', async () => {
+        const result = await Misc.listPermissionScopes();
+        // Namespace-scoped resources can be granted on a namespace for every action...
+        expect(result.NAMESPACE).toEqual({
+            VIEW: 'NAMESPACE',
+            LIST: 'NAMESPACE',
+            CREATE: 'NAMESPACE',
+            UPDATE: 'NAMESPACE',
+            DELETE: 'NAMESPACE',
+            MANAGE_FILES: 'NAMESPACE',
+        });
+        expect(result.KVSTORE).toEqual({
+            VIEW: 'NAMESPACE',
+            LIST: 'NAMESPACE',
+            CREATE: 'NAMESPACE',
+            UPDATE: 'NAMESPACE',
+            DELETE: 'NAMESPACE',
+        });
+        // ...while tenant-scoped ones only by a tenant-wide binding.
+        expect(result.BLUEPRINT).toEqual({
+            VIEW: 'TENANT',
+            LIST: 'TENANT',
+            CREATE: 'TENANT',
+            UPDATE: 'TENANT',
+            DELETE: 'TENANT',
+        });
+    });
+
     it('tenantUsage: returns tenant usage metrics', async () => {
         // Create a flow so the tenant-wide flow count is a real positive number.
         await Flows.createFlow({ body: getSimpleFlow() });
