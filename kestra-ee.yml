@@ -21694,6 +21694,53 @@ paths:
       security:
       - bearerAuth: []
       - basicAuth: []
+  /api/v1/{tenant}/executions/{executionId}/flow-triggers:
+    get:
+      tags:
+      - Executions
+      summary: List the flows a Playground execution would have started
+      description: A Playground execution starts no Flow trigger. This lists the flows a normal execution with the same result would have started, with the inputs they would have received, and starts none of them. Only the flows the caller can read are listed.
+      operationId: previewFlowTriggers
+      parameters:
+      - name: executionId
+        in: path
+        description: The Playground execution id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: previewFlowTriggers 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionController.ApiFlowTriggerPreview'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
   /api/v1/{tenant}/executions/{executionId}/follow:
     get:
       tags:
@@ -41882,6 +41929,90 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/LoopRun'
+    ExecutionController.ApiFlowTriggerPreview:
+      required:
+      - flows
+      type: object
+      properties:
+        evaluated:
+          type: boolean
+          description: False when the execution was killed, or stopped where no Flow trigger listens, such as on a breakpoint. `flows` is then empty
+        listeners:
+          type: integer
+          description: The number of flows whose Flow trigger listens to the flow of the execution
+          format: int32
+        flows:
+          type: array
+          description: The flows a normal execution with the same result would have started
+          items:
+            $ref: '#/components/schemas/ExecutionController.ApiFlowTriggerPreview.ApiFlow'
+    ExecutionController.ApiFlowTriggerPreview.ApiFlow:
+      required:
+      - flowId
+      - inputs
+      - namespace
+      - outcome
+      - triggerId
+      - waitsFor
+      type: object
+      properties:
+        namespace:
+          type: string
+        flowId:
+          type: string
+        triggerId:
+          type: string
+          description: The id of the Flow trigger
+        outcome:
+          description: WOULD_FAIL when the inputs of the execution cannot be resolved, MAY_START when the preview cannot tell
+          allOf:
+          - $ref: '#/components/schemas/FlowTriggerPreviewService.Outcome'
+        uncertainty:
+          description: 'Why a MAY_START trigger only may start: other flows it waits for, a condition the preview does not evaluate, or its time window'
+          allOf:
+          - $ref: '#/components/schemas/FlowTriggerPreviewService.Uncertainty'
+        waitsFor:
+          type: array
+          description: The other flows a MAY_START trigger waits for
+          items:
+            $ref: '#/components/schemas/ExecutionController.ApiFlowTriggerPreview.ApiWaitsFor'
+        inputs:
+          type: array
+          description: The inputs the execution would have received
+          items:
+            $ref: '#/components/schemas/ExecutionController.ApiFlowTriggerPreview.ApiInput'
+    ExecutionController.ApiFlowTriggerPreview.ApiInput:
+      required:
+      - id
+      - source
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          description: Null for an input the trigger sets and the flow does not declare
+          allOf:
+          - $ref: '#/components/schemas/Type'
+        value:
+          type: object
+          description: The resolved value. Null for a SECRET input, when `error` is set, and for an expression the preview does not evaluate, such as one calling `secret()`, `kv()`, `read()` or `http()`
+        source:
+          description: 'Where the value comes from: the trigger, the default of the flow, or nowhere'
+          allOf:
+          - $ref: '#/components/schemas/FlowTriggerPreviewService.InputSource'
+        expression:
+          type: string
+          description: The expression the value is rendered from
+        error:
+          type: string
+          description: Why the value cannot be resolved
+    ExecutionController.ApiFlowTriggerPreview.ApiWaitsFor:
+      type: object
+      properties:
+        namespace:
+          type: string
+        flowId:
+          type: string
     ExecutionController.ApiResumeAllowed:
       type: object
       properties:
@@ -42693,6 +42824,27 @@ components:
           type: string
         relation:
           $ref: '#/components/schemas/FlowRelation'
+    FlowTriggerPreviewService.InputSource:
+      type: string
+      description: 'Where the value comes from: the trigger, the default of the flow, or nowhere'
+      enum:
+      - TRIGGER
+      - DEFAULT
+      - NONE
+    FlowTriggerPreviewService.Outcome:
+      type: string
+      description: WOULD_FAIL when the inputs of the execution cannot be resolved, MAY_START when the preview cannot tell
+      enum:
+      - WOULD_START
+      - MAY_START
+      - WOULD_FAIL
+    FlowTriggerPreviewService.Uncertainty:
+      type: string
+      description: 'Why a MAY_START trigger only may start: other flows it waits for, a condition the preview does not evaluate, or its time window'
+      enum:
+      - OTHER_FLOWS
+      - CONDITION
+      - TIME_WINDOW
     FlowUsage:
       type: object
       properties:
