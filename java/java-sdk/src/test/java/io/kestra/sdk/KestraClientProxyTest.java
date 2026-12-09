@@ -34,10 +34,13 @@ import java.nio.file.Path;
 import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,6 +53,8 @@ class KestraClientProxyTest {
     private static final String LOOPBACK = "127.0.0.1";
 
     private static HttpServer httpTarget;
+    // Answers 401 Basic, like a Kestra with basic auth when the client sends none.
+    private static HttpServer basicAuthTarget;
     private static HttpsServer httpsTarget;
     private static SSLContext trusting;
     // Headers received by the targets, to prove what reaches Kestra and what does not.
@@ -71,6 +76,15 @@ class KestraClientProxyTest {
             exchange.close();
         });
         httpTarget.start();
+
+        basicAuthTarget = HttpServer.create(new InetSocketAddress(InetAddress.getByName(LOOPBACK), 0), 0);
+        basicAuthTarget.createContext("/", exchange -> {
+            record(exchange.getRequestHeaders());
+            exchange.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"kestra\"");
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        basicAuthTarget.start();
 
         // Self-signed cert generated at runtime with the JDK's keytool; nothing checked in.
         var keystore = dir.resolve("server.p12");
@@ -127,6 +141,7 @@ class KestraClientProxyTest {
     @AfterAll
     static void stopTargets() {
         httpTarget.stop(0);
+        basicAuthTarget.stop(0);
         httpsTarget.stop(0);
     }
 
@@ -154,6 +169,10 @@ class KestraClientProxyTest {
         return "http://" + LOOPBACK + ":" + httpTarget.getAddress().getPort();
     }
 
+    private static String basicAuthUrl() {
+        return "http://" + LOOPBACK + ":" + basicAuthTarget.getAddress().getPort();
+    }
+
     private static String httpsUrl() {
         return "https://" + LOOPBACK + ":" + httpsTarget.getAddress().getPort();
     }
@@ -169,6 +188,11 @@ class KestraClientProxyTest {
         } catch (Throwable e) {
             return e;
         }
+    }
+
+    private String proxyAuthFailed() {
+        return "Proxy authentication failed (HTTP 407) at " + LOOPBACK + ":" + proxy.port()
+            + ": check the proxy username and password";
     }
 
     private static void assertNoPassword(Throwable failure) {
@@ -214,10 +238,60 @@ class KestraClientProxyTest {
 
         var e = assertInstanceOf(ApiException.class, failure);
         assertEquals(407, e.getCode());
-        assertEquals("Proxy authentication failed (HTTP 407) at " + LOOPBACK + ":" + proxy.port()
-            + ": check the proxy username and password", e.getMessage());
+        assertEquals(proxyAuthFailed(), e.getMessage());
         assertNoPassword(failure);
         assertTrue(targetHeaders.isEmpty());
+    }
+
+    @Test
+    void httpTarget_wrongCredentials_sseFailsWith407() {
+        var client = track(KestraClient.builder().url(httpUrl())
+            .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build());
+
+        var failure = assertThrows(Throwable.class,
+            () -> client.executions().followExecution("exec", "main").blockLast(Duration.ofSeconds(10)));
+
+        var e = assertInstanceOf(ApiException.class, failure);
+        assertEquals(407, e.getCode());
+        assertEquals(proxyAuthFailed(), e.getMessage());
+        assertNoPassword(failure);
+    }
+
+    @Test
+    void targetBasicChallenge_neverGetsProxyCredentials() {
+        var client = track(KestraClient.builder().url(basicAuthUrl())
+            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
+
+        var e = assertInstanceOf(ApiException.class, failure(client));
+
+        assertEquals(401, e.getCode());
+        // One request only: the 401 is not retried with the proxy credentials, which never reach the target.
+        assertEquals(List.of("GET -> forwarded"), proxy.log());
+        assertEquals(1, targetHeaders.size());
+        assertNull(targetHeaders.getFirst().get("authorization"));
+        assertNull(targetHeaders.getFirst().get("proxy-authorization"));
+    }
+
+    @Test
+    void parallelCalls_shareTheProxyAuthCache() throws Exception {
+        var client = track(KestraClient.builder().url(httpUrl())
+            .proxy(LOOPBACK, proxy.port(), USER, PASSWORD).build());
+        int calls = 16;
+
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            Callable<Void> task = () -> {
+                call(client);
+                return null;
+            };
+            for (var future : pool.invokeAll(Collections.nCopies(calls, task), 30, TimeUnit.SECONDS)) {
+                future.get();
+            }
+        }
+
+        // Every request carried the credentials preemptively: no 407 from the shared cache under concurrency.
+        assertEquals(Collections.nCopies(calls, "GET -> forwarded"), proxy.log());
+        assertEquals(calls, targetHeaders.size());
+        assertTrue(targetHeaders.stream().noneMatch(h -> h.containsKey("proxy-authorization")));
     }
 
     @Test
@@ -232,14 +306,16 @@ class KestraClientProxyTest {
     }
 
     @Test
-    void httpsTarget_wrongCredentials_failsNamingTheProxyRefusal() {
+    void httpsTarget_wrongCredentials_failsWith407() {
         var client = track(KestraClient.builder().url(httpsUrl()).sslContext(trusting)
             .proxy(LOOPBACK, proxy.port(), USER, "wrong-" + PASSWORD).build());
 
         var failure = failure(client);
 
+        // The refused CONNECT gets the same error as a 407 on an HTTP target, httpclient's refusal as its cause.
         var e = assertInstanceOf(ApiException.class, failure);
-        assertEquals(0, e.getCode());
+        assertEquals(407, e.getCode());
+        assertEquals(proxyAuthFailed(), e.getMessage());
         var chain = new StringBuilder();
         for (var t = failure; t != null; t = t.getCause()) {
             chain.append(t).append('\n');
@@ -304,7 +380,24 @@ class KestraClientProxyTest {
         assertThrows(IllegalArgumentException.class, () -> ProxyConfig.of(" ", 3128));
         assertThrows(IllegalArgumentException.class, () -> ProxyConfig.of("h", 0));
         assertThrows(IllegalArgumentException.class, () -> ProxyConfig.of("h", 65536));
-        assertThrows(NullPointerException.class, () -> ProxyConfig.of("h", 1, USER, null));
+        var noPassword = assertThrows(IllegalArgumentException.class, () -> ProxyConfig.of("h", 1, USER, null));
+        assertEquals("Proxy username and password must be both set or both unset", noPassword.getMessage());
+        assertFalse(ProxyConfig.of("h", 1, null, null).hasCredentials());
+    }
+
+    @Test
+    void proxyConfig_rejectsMalformedHostsWithoutEchoingThem() {
+        for (var host : List.of("user:" + PASSWORD + "@proxy", "http://proxy", "proxy:3128", "proxy/path", "proxy?q",
+            "proxy#f", "pro xy", "proxy\t", "[proxy]", "[::1]:3128", "1:2:3")) {
+            var e = assertThrows(IllegalArgumentException.class, () -> ProxyConfig.of(host, 3128), host);
+            assertFalse(e.getMessage().contains(host), e.getMessage());
+            assertFalse(e.getMessage().contains(PASSWORD), e.getMessage());
+        }
+        assertEquals("::1", ProxyConfig.of("::1", 3128).getHost());
+        assertEquals("::1", ProxyConfig.of("[::1]", 3128).getHost());
+        assertEquals("fe80::1", ProxyConfig.of("[fe80::1]", 3128).getHost());
+        assertEquals("10.0.0.1", ProxyConfig.of("10.0.0.1", 3128).getHost());
+        assertEquals("proxy-1.internal", ProxyConfig.of("proxy-1.internal", 3128).getHost());
     }
 
     /**

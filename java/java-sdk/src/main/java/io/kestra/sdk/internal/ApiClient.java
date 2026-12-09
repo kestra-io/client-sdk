@@ -26,6 +26,7 @@ import org.apache.hc.client5.http.cookie.BasicCookieStore;
 import org.apache.hc.client5.http.cookie.Cookie;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.client5.http.impl.TunnelRefusedException;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
@@ -41,6 +42,7 @@ import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.util.Timeout;
+import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
@@ -120,8 +122,7 @@ public class ApiClient extends JavaTimeFormatter {
 
   private SSLContext sslContext;
   private ProxyConfig proxy;
-  // httpclient5 keeps the auth cache on the per-request context; this one is shared by all requests so the
-  // proxy credentials are sent preemptively instead of paying a 407 round trip (and a resent body) each time.
+  // Shared by all requests (httpclient5 keeps it per request) so proxy credentials are sent preemptively, without a 407 round trip
   private volatile AuthCache proxyAuthCache;
 
   protected ThreadLocal<Integer> lastStatusCode = new ThreadLocal<>();
@@ -131,6 +132,9 @@ public class ApiClient extends JavaTimeFormatter {
 
   // Methods that can have a request body
   protected static List<String> bodyMethods = Arrays.asList("POST", "PUT", "DELETE", "PATCH");
+
+  // The 407 in "CONNECT refused by proxy: HTTP/1.1 407 Proxy Authentication Required"
+  private static final Pattern TUNNEL_STATUS = Pattern.compile("HTTP/\\S+ 407\\b");
 
   private static CloseableHttpClient buildHttpClient(int connectMs, int readMs, SSLContext sslContext, ProxyConfig proxy) {
     var cmBuilder = PoolingHttpClientConnectionManagerBuilder.create()
@@ -145,11 +149,12 @@ public class ApiClient extends JavaTimeFormatter {
         .setConnectionManager(cm)
         .setDefaultRequestConfig(requestConfig(readMs));
     if (proxy != null) {
-      builder.setProxy(new HttpHost(proxy.getScheme(), proxy.getHost(), proxy.getPort()));
+      var proxyHost = proxyHost(proxy);
+      builder.setProxy(proxyHost);
       if (proxy.hasCredentials()) {
         // Scoped to the proxy host:port, so the credentials are never offered to the Kestra server.
         var provider = new BasicCredentialsProvider();
-        provider.setCredentials(new AuthScope(proxy.getHost(), proxy.getPort()),
+        provider.setCredentials(new AuthScope(proxyHost),
             new UsernamePasswordCredentials(proxy.getUsername(), proxy.getPassword()));
         builder.setDefaultCredentialsProvider(provider);
       }
@@ -179,8 +184,13 @@ public class ApiClient extends JavaTimeFormatter {
     var scheme = new BasicScheme();
     scheme.initPreemptive(new UsernamePasswordCredentials(proxy.getUsername(), proxy.getPassword()));
     var cache = new BasicAuthCache();
-    cache.put(new HttpHost(proxy.getScheme(), proxy.getHost(), proxy.getPort()), scheme);
+    cache.put(proxyHost(proxy), scheme);
     return cache;
+  }
+
+  // The route and the auth cache key must be the same host, or the credentials are no longer sent preemptively
+  private static HttpHost proxyHost(ProxyConfig proxy) {
+    return new HttpHost("http", proxy.getHost(), proxy.getPort());
   }
 
   private void applyProxyAuthCache(HttpClientContext context) {
@@ -1333,6 +1343,46 @@ public class ApiClient extends JavaTimeFormatter {
     return url.toString();
   }
 
+  /** The exception for a non-2xx response: reads its body, falling back to "HTTP &lt;status&gt;" when there is none. */
+  ApiException errorResponse(ClassicHttpResponse response) throws IOException, ParseException {
+    HttpEntity entity = response.getEntity();
+    String body = entity != null ? EntityUtils.toString(entity) : "HTTP " + response.getCode();
+    return errorResponse(response.getCode(), transformResponseHeaders(response.getHeaders()), body, null);
+  }
+
+  /**
+   * A proxy's 407 (its body is often empty or an HTML page) says what failed and what to check instead.
+   */
+  private ApiException errorResponse(int statusCode, Map<String, List<String>> responseHeaders, String body, Throwable cause) {
+    if (statusCode == HttpStatus.SC_PROXY_AUTHENTICATION_REQUIRED && proxy != null) {
+      return new ApiException("Proxy authentication failed (HTTP 407) at %s:%d: %s".formatted(
+              proxy.getHost(), proxy.getPort(), proxy.hasCredentials()
+                  ? "check the proxy username and password"
+                  : "the proxy requires authentication, configure a proxy username and password"),
+          cause, statusCode, responseHeaders, body);
+    }
+    return new ApiException(body, cause, statusCode, responseHeaders, body);
+  }
+
+  /**
+   * The exception for a failed exchange. On an HTTPS target the proxy answers the CONNECT, and httpclient reports a
+   * refusal as a {@link TunnelRefusedException} with the status only in its message: map it like an HTTP response.
+   */
+  ApiException requestFailure(Exception e) {
+    if (proxy == null) {
+      return new ApiException(e);
+    }
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      // httpclient has no status getter here: if its message format changes, this falls back to the plain ApiException
+      // below, and httpsTarget_wrongCredentials_failsWith407 fails.
+      if (t instanceof TunnelRefusedException refused
+          && TUNNEL_STATUS.matcher(String.valueOf(refused.getMessage())).find()) {
+        return errorResponse(HttpStatus.SC_PROXY_AUTHENTICATION_REQUIRED, null, refused.getResponseMessage(), e);
+      }
+    }
+    return new ApiException(e);
+  }
+
   protected boolean isSuccessfulStatus(int statusCode) {
     return statusCode >= 200 && statusCode < 300;
   }
@@ -1361,17 +1411,7 @@ public class ApiClient extends JavaTimeFormatter {
     if (isSuccessfulStatus(statusCode)) {
       return this.deserialize(response, returnType);
     } else {
-      HttpEntity entity = response.getEntity();
-      String message = entity != null ? EntityUtils.toString(entity) : "HTTP " + statusCode;
-      if (statusCode == HttpStatus.SC_PROXY_AUTHENTICATION_REQUIRED && proxy != null) {
-        // The proxy body is often empty or an HTML page: say what failed and what to check instead.
-        throw new ApiException("Proxy authentication failed (HTTP 407) at " + proxy.getHost() + ":" + proxy.getPort()
-            + (proxy.hasCredentials()
-                ? ": check the proxy username and password"
-                : ": the proxy requires authentication, configure a proxy username and password"),
-            statusCode, responseHeaders, message);
-      }
-      throw new ApiException(message, statusCode, responseHeaders, message);
+      throw errorResponse(response);
     }
   }
 
@@ -1465,7 +1505,7 @@ public class ApiClient extends JavaTimeFormatter {
     try (CloseableHttpResponse response = httpClient.execute(builder.build(), context)) {
       return processResponse(response, returnType);
     } catch (IOException | ParseException e) {
-      throw new ApiException(e);
+      throw requestFailure(e);
     }
   }
 
@@ -1557,7 +1597,7 @@ public class ApiClient extends JavaTimeFormatter {
     try {
       return httpClient.execute(request, context);
     } catch (IOException e) {
-      throw new ApiException(e);
+      throw requestFailure(e);
     }
   }
 
