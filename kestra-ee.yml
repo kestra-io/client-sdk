@@ -48702,6 +48702,7 @@ components:
       - POLLING
       - REALTIME
       - UNSCHEDULED
+      - UNKNOWN
     Type:
       type: string
       enum:
