@@ -43833,6 +43833,7 @@ components:
       - SCHEDULE
       - POLLING
       - REALTIME
+      - UNKNOWN
     Type:
       type: string
       enum:
