@@ -52,8 +52,6 @@ jobs:
       matrix:
         sdk: [python, go, java, javascript]
         target: ${{ fromJSON(needs.next-branch.outputs.targets) }}
-    env:
-      GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
