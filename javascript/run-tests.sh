@@ -51,7 +51,13 @@ for KESTRA_VERSION in $versions; do
   }
 
   echo "run test_javascript-sdk tests"
-  log_and_run sh -c 'npm run test --workspace test_javascript_sdk -- --coverage'
+  # On failure, dump the Kestra server logs (the container is left running):
+  # a 500 from the API only carries a trace ID, the stack trace is server-side.
+  log_and_run sh -c 'npm run test --workspace test_javascript_sdk -- --coverage' || {
+     echo "Tests failed. Dumping Kestra logs:";
+     log_and_run docker compose -f docker-compose-ci.yml logs --no-color --timestamps;
+     exit 1;
+  }
 
   echo "stop Kestra container"
   log_and_run docker compose -f docker-compose-ci.yml down

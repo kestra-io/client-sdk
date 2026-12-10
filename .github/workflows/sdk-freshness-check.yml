@@ -35,7 +35,7 @@ jobs:
       - id: find
         run: |
           branch=$(git ls-remote --heads "https://github.com/${GITHUB_REPOSITORY}" 'refs/heads/next/v*' \
-            | sed 's|.*refs/heads/||' | sort -V | tail -1)
+            | sed 's|.*refs/heads/||' | { grep -E '^next/v[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
           echo "branch=${branch}" >> $GITHUB_OUTPUT
           echo "targets=$([ -n "$branch" ] && echo '["next","main"]' || echo '["main"]')" >> $GITHUB_OUTPUT
 
@@ -44,6 +44,9 @@ jobs:
     needs: next-branch
     # setup-python has no Python 3.9 build for Ubuntu 26.04 (ubuntu-latest)
     runs-on: ${{ matrix.sdk == 'python' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false # one SDK failing must not hide the others
       matrix:
@@ -75,26 +78,27 @@ jobs:
 
       - name: Set up Go
         if: matrix.sdk == 'go'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
       - name: Set up JDK
         if: matrix.sdk == 'java'
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: 25
 
       - name: Set up Node
         if: matrix.sdk == 'javascript'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.18"
 
       # --- Shared: pull + license the EE image ---
-      - name: GCP - Auth with github service account
+      - name: GCP - Auth as ci-reader through WIF
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_READER_SERVICE_ACCOUNT }}
 
       - name: configure docker access to GCP registry for EE image
         run: gcloud auth configure-docker europe-west1-docker.pkg.dev
