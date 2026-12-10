@@ -899,3 +899,23 @@ var client = KestraClient.builder()
 ```
 
 Hostname verification stays enabled. `ApiClient#setSslContext` does the same on an existing client and, like the timeout setters, replaces its underlying HTTP client.
+
+## Using an HTTP proxy
+
+To reach Kestra through an HTTP proxy, pass the proxy to the builder. The proxy applies to this client only: the JVM `http(s).proxyHost` system properties are not used.
+
+```java
+import io.kestra.sdk.KestraClient;
+
+var client = KestraClient.builder()
+    .url("https://kestra.example.com")
+    .tokenAuth("your-api-token")
+    .proxy("proxy.internal", 3128, "proxy-user", "proxy-password")   // or .proxy("proxy.internal", 3128) without authentication
+    .build();
+```
+
+The proxy credentials (Basic authentication) are only sent to the proxy as `Proxy-Authorization`, never to Kestra, whose own `Authorization` header is unchanged. HTTPS targets are tunnelled with `CONNECT`, and a custom `sslContext` still applies to the Kestra server. The password is kept out of `toString()` and of error messages.
+The proxy host must be a host name or an IP address only (IPv6 with or without brackets): a value holding a scheme, `user:password@`, a port or a path, such as one copied from `HTTP_PROXY`, is rejected with an `IllegalArgumentException` that does not repeat it.
+The credentials are sent preemptively (no `407` round trip per request). When the proxy rejects them, on an HTTP target and on the `CONNECT` of an HTTPS target alike, the call fails with an `ApiException` whose code is `407` and the message `Proxy authentication failed (HTTP 407) at <host>:<port>: check the proxy username and password` (or, for a proxy set without credentials, `...: the proxy requires authentication, configure a proxy username and password`). On HTTPS, its cause is httpclient's `CONNECT refused by proxy`.
+
+`ApiClient#setProxy(ProxyConfig)` does the same on an existing client (`null` means a direct connection) and, like the timeout setters, replaces its underlying HTTP client. Timeouts and the `SSLContext` can be set before or after the proxy. NTLM and Kerberos proxy authentication are not supported.

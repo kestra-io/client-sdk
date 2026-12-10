@@ -3,9 +3,7 @@ package io.kestra.sdk.internal;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
-import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.ParseException;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
 import reactor.core.publisher.Flux;
 
 import java.io.BufferedReader;
@@ -158,10 +156,7 @@ public abstract class BaseApi {
     int statusCode = response.getCode();
     if (!apiClient.isSuccessfulStatus(statusCode)) {
       try {
-        HttpEntity entity = response.getEntity();
-        String message = entity != null ? EntityUtils.toString(entity) : "HTTP " + statusCode;
-        throw new ApiException(message, statusCode,
-                apiClient.transformResponseHeaders(response.getHeaders()), message);
+        throw apiClient.errorResponse(response);
       } catch (IOException | ParseException e) {
         throw new ApiException(e);
       } finally {

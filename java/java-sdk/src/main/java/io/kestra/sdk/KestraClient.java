@@ -8,6 +8,7 @@ package io.kestra.sdk;
 import io.kestra.sdk.api.*;
 import io.kestra.sdk.api.*;
 import io.kestra.sdk.internal.ApiClient;
+import io.kestra.sdk.internal.ProxyConfig;
 
 import javax.net.ssl.SSLContext;
 import java.time.Duration;
@@ -161,6 +162,7 @@ public class KestraClient {
         private Duration connectTimeout;
         private Duration readTimeout;
         private SSLContext sslContext;
+        private ProxyConfig proxy;
 
         /**
          * The base URL of the Kestra API.
@@ -231,6 +233,32 @@ public class KestraClient {
             return this;
         }
 
+        /**
+         * Route requests through an unauthenticated HTTP proxy, scoped to this client. The JVM proxy system
+         * properties are not used.
+         */
+        public KestraClientBuilder proxy(String host, int port) {
+            this.proxy = ProxyConfig.of(host, port);
+            return this;
+        }
+
+        /**
+         * Route requests through an HTTP proxy that requires Basic authentication. The credentials are only
+         * sent to the proxy, never to Kestra.
+         */
+        public KestraClientBuilder proxy(String host, int port, String username, String password) {
+            this.proxy = ProxyConfig.of(host, port, username, password);
+            return this;
+        }
+
+        /**
+         * Route requests through the given proxy. {@code null} (the default) is a direct connection.
+         */
+        public KestraClientBuilder proxy(ProxyConfig proxy) {
+            this.proxy = proxy;
+            return this;
+        }
+
         public KestraClient build() {
             ApiClient apiClient = new ApiClient();
             apiClient.setBasePath(url);
@@ -244,6 +272,9 @@ public class KestraClient {
                     apiClient.addDefaultHeader("Authorization", "Basic " + new String(Base64.getEncoder().encode(basicAuth.getBytes())));
                     break;
                 }
+            }
+            if (proxy != null) {
+                apiClient.setProxy(proxy);
             }
             if (connectTimeout != null) {
                 apiClient.setConnectTimeout((int) Math.min(connectTimeout.toMillis(), Integer.MAX_VALUE));
