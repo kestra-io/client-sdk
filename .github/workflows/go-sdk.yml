@@ -37,8 +37,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
     defaults:
       run:
         working-directory: ./go-sdk
