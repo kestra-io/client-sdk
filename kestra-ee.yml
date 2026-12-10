@@ -6089,6 +6089,62 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/tenants/types/{type}/examples:
+    get:
+      tags:
+      - Tenants
+      summary: Describe the example resources a tenant type seeds
+      description: Any signed-in user. Counts what adding the examples of this type creates, from the bundle shipped with this instance.
+      operationId: describeExamples
+      parameters:
+      - name: type
+        in: path
+        description: The tenant type
+        required: true
+        schema:
+          $ref: '#/components/schemas/TenantType'
+      responses:
+        '200':
+          description: On success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantController.ExamplesSummary'
+        '400':
+          description: When the type is unknown
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: When nothing would be seeded for this type on this instance
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/tenants/{id}:
     get:
       tags:
@@ -6154,19 +6210,37 @@ paths:
         required: true
       responses:
         '200':
-          description: update_2 200 response
+          description: On success
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Tenant'
-        '401':
-          description: Authentication required
+        '403':
+          description: When the user is not the instance owner, or when the type changes to INFRASTRUCTURE and the license does not include infrastructure tenants
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Access denied
+        '404':
+          description: When the tenant does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: When another change to the tenant's examples is running
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: When the tenant is invalid, its id differs from the path, or its storage or secret configuration is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
           content:
             application/problem+json:
               schema:
@@ -6413,11 +6487,68 @@ paths:
       x-kestra:
         edition: ee
   /api/v1/tenants/{id}/examples:
+    post:
+      tags:
+      - Tenants
+      summary: Add the example resources of a tenant
+      description: Instance owner, or a member of the tenant allowed to create flows, apps, dashboards, assets and namespaces and to execute flows in the examples namespace, and to create blueprints on the tenant. Seeds the current examples of the tenant's type and answers once they exist; their setup run starts afterwards.
+      operationId: addExamples
+      parameters:
+      - name: id
+        in: path
+        description: The tenant id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: On success
+        '403':
+          description: When the member may not create flows, apps, dashboards, assets and namespaces or execute flows in the examples namespace, or create blueprints on the tenant
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: When the tenant does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: When the examples are present, were removed while they were being added, or another change to them is running
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: When nothing can be seeded for the tenant's type on this instance
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
     delete:
       tags:
       - Tenants
       summary: Remove the example resources of a tenant
-      description: Instance owner, or a member of the tenant allowed to delete its flows, apps, dashboards, assets and namespaces. Deletes the seeded resources and the namespace holding them.
+      description: Instance owner, or a member of the tenant allowed to delete flows, apps, dashboards, assets, namespaces and executions in the examples namespace, and to delete blueprints on the tenant. Deletes the seeded resources, the namespace holding them, their setup run and their asset usages.
       operationId: removeExamples
       parameters:
       - name: id
@@ -6429,20 +6560,26 @@ paths:
       responses:
         '204':
           description: On success
+        '403':
+          description: When the member may not delete flows, apps, dashboards, assets, namespaces and executions in the examples namespace, or delete blueprints on the tenant
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: When the tenant does not exist
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-        '401':
-          description: Authentication required
+        '409':
+          description: While the example setup run is queued or running, when the examples were already removed, or while another change to them is running
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Access denied
+        '401':
+          description: Authentication required
           content:
             application/problem+json:
               schema:
@@ -41849,6 +41986,9 @@ components:
         seededAt:
           type: string
           format: date-time
+        removedAt:
+          type: string
+          format: date-time
     ExecutableTask.SubflowId:
       type: object
       properties:
@@ -48596,6 +48736,33 @@ components:
           type: string
         logo:
           type: string
+    TenantController.ExamplesSummary:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TenantType'
+        version:
+          type: string
+        namespace:
+          type: string
+        flows:
+          type: integer
+          format: int32
+        apps:
+          type: integer
+          format: int32
+        dashboards:
+          type: integer
+          format: int32
+        appTemplates:
+          type: integer
+          format: int32
+        assets:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
     TenantController.SetTenantDefaultDashboardsRequest:
       type: object
       properties:
