@@ -45,6 +45,7 @@ jobs:
     name: Test GO SDK
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       id-token: write
     defaults:
