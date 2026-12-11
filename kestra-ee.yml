@@ -20689,6 +20689,12 @@ paths:
         required: true
         schema:
           type: string
+      requestBody:
+        description: The outputs to use, by id of a task run the replay reuses. They replace all the outputs of that task run.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutionController.ReplayWithOverridesRequest'
       responses:
         '200':
           description: On success
@@ -20697,7 +20703,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Execution'
         '409':
-          description: if the execution cannot be replayed
+          description: if the execution cannot be replayed, or if an overridden task run is not reused by the replay
           content:
             application/problem+json:
               schema:
@@ -42279,6 +42285,16 @@ components:
           format: date-time
         status:
           $ref: '#/components/schemas/State.Type'
+    ExecutionController.ReplayWithOverridesRequest:
+      type: object
+      properties:
+        outputs:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: object
+          nullable: true
     ExecutionController.ReviewDecision:
       type: string
       enum:
