@@ -75,6 +75,7 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
+      id-token: write
     defaults:
       run:
         working-directory: ./javascript
@@ -85,7 +86,7 @@ jobs:
         id: version
         uses: ./.github/actions/compute-version
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.18"
           registry-url: "https://registry.npmjs.org"
@@ -129,10 +130,11 @@ jobs:
             echo "No changes detected after SDK generation."
           fi
 
-      - name: GCP - Auth with github service account
+      - name: GCP - Auth as ci-reader through WIF
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_READER_SERVICE_ACCOUNT }}
 
       - name: configure docker access to GCP registry for EE image
         run: gcloud auth configure-docker europe-west1-docker.pkg.dev
@@ -212,7 +214,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.18"
           registry-url: "https://registry.npmjs.org"
@@ -293,7 +295,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.18"
           registry-url: "https://registry.npmjs.org"
