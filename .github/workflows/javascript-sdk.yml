@@ -191,7 +191,7 @@ jobs:
         uses: kestra-io/actions/composite/slack-status@main
         with:
           channel: 'C09FE0QCN2E'
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           committer-login: ${{ steps.first-failure.outputs.first == 'true' && inputs.kestra-commit-author || '' }}
           extra-text: ${{ steps.first-failure.outputs.first == 'true' && format('First failure on a new Kestra develop image, built from {0}', inputs.kestra-changes) || '' }}
@@ -269,7 +269,7 @@ jobs:
         uses: kestra-io/actions/composite/slack-status@main
         with:
           channel: 'C08KNSZGXQU'
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-url: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: ${{ github.ref_name }}
 
@@ -278,7 +278,7 @@ jobs:
         uses: kestra-io/actions/composite/slack-status@main
         with:
           channel: 'C09FE0QCN2E'
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: ${{ github.ref_name }}
 
@@ -326,6 +326,6 @@ jobs:
         uses: kestra-io/actions/composite/slack-status@main
         with:
           channel: 'C09FE0QCN2E'
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: Javascript SDK prerelease
