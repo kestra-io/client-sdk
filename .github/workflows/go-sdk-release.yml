@@ -42,7 +42,6 @@ jobs:
       - name: Slack notification
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: 'C08KNSZGXQU'
           webhook-url: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: ${{ github.ref_name }}

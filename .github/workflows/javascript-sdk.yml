@@ -190,7 +190,6 @@ jobs:
         if: failure() && github.event_name != 'pull_request'
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: 'C09FE0QCN2E'
           webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           committer-login: ${{ steps.first-failure.outputs.first == 'true' && inputs.kestra-commit-author || '' }}
@@ -268,7 +267,6 @@ jobs:
         if: success()
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: 'C08KNSZGXQU'
           webhook-url: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: ${{ github.ref_name }}
@@ -277,7 +275,6 @@ jobs:
         if: failure()
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: 'C09FE0QCN2E'
           webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: ${{ github.ref_name }}
@@ -325,7 +322,6 @@ jobs:
         if: failure()
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: 'C09FE0QCN2E'
           webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           suffix: Javascript SDK prerelease
