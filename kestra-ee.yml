@@ -39352,12 +39352,15 @@ components:
       type: object
       properties:
         status:
+          title: The status of this asset.
           type: string
         ttl:
+          title: When this asset expires, as a UTC timestamp with millisecond precision (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'); empty for no expiry.
           pattern: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)?
           type: string
-          x-pattern-message: must be a UTC instant with millis (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'), or empty for no expiry
+          x-pattern-message: must be a UTC timestamp with millisecond precision (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'), or empty for no expiry
         owner:
+          title: The owner of this asset.
           type: string
         partOf:
           title: The asset this one is part of.
@@ -39387,10 +39390,13 @@ components:
           minLength: 1
           type: string
         displayName:
+          title: The name shown for this asset in the UI.
           type: string
         description:
+          title: A description of this asset.
           type: string
         metadata:
+          title: Free-form metadata attached to this asset.
           type: object
           additionalProperties:
             type: object
