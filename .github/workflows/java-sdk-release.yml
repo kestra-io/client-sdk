@@ -13,8 +13,6 @@ jobs:
   publish:
     name: Publish Java SDK
     runs-on: ubuntu-latest
-    env:
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     defaults:
       run:
         working-directory: ./java/java-sdk
