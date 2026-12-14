@@ -150,8 +150,7 @@ jobs:
         if: failure()
         uses: kestra-io/actions/composite/slack-status@main
         with:
-          channel: "C09FE0QCN2E" # #_int_alert-plugins-build
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-url: ${{ secrets.SLACK_PLUGINS_WEBHOOK_URL }}
           suffix: ${{ matrix.sdk }} SDK (${{ matrix.target }}) vs Kestra ${{ env.KESTRA_VERSION }}
           users-map: ${{ vars.GITHUB_TO_SLACK_MAP }}
           extra-text: "regenerate the SDK from the latest spec, or treat as a real upstream breaking change"
