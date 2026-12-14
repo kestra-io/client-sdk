@@ -5978,6 +5978,14 @@ paths:
       summary: Create a tenant
       description: Instance-owner-only.
       operationId: create_2
+      parameters:
+      - name: provisionSdkCredentials
+        in: query
+        description: Whether to provision default SDK credentials for the tenant
+        explode: false
+        schema:
+          type: boolean
+          default: false
       requestBody:
         content:
           application/json:
@@ -32837,6 +32845,106 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/{tenant}/sdk-credentials:
+    post:
+      tags:
+      - SDK credentials
+      summary: Provision the default SDK credentials
+      description: Creates a service account bound to the SDK_TASKS role, or to the role given in 'roleId', and stores one of its API tokens as the default credentials of the tenant or of a namespace.
+      operationId: provision
+      parameters:
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Where the credentials apply
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsRequest'
+        required: true
+      responses:
+        '200':
+          description: provision 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsProvisioned'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/sdk-credentials/status:
+    get:
+      tags:
+      - SDK credentials
+      summary: Get the level the default SDK credentials resolve from
+      description: Only reports where the credentials come from, never their value, together with the role provisioning binds by default.
+      operationId: status
+      parameters:
+      - name: namespace
+        in: query
+        description: The namespace the credentials are resolved for; the tenant default is reported when omitted
+        explode: false
+        schema:
+          type: string
+          nullable: true
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: status 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsStatus'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/{tenant}/searchable_data/{executionId}:
     get:
       tags:
@@ -47800,6 +47908,152 @@ components:
       - INSTANCE
       - TENANT
       - NAMESPACE
+    SdkCredentialsController.ApiSdkCredentialsProvisioned:
+      required:
+      - level
+      - roleId
+      - serviceAccountId
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/SdkDefaultAuthenticationResolver.Level'
+        serviceAccountId:
+          type: string
+        roleId:
+          type: string
+    SdkCredentialsController.ApiSdkCredentialsRequest:
+      required:
+      - scope
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/SdkCredentialsController.Scope'
+        namespace:
+          type: string
+          nullable: true
+        roleId:
+          type: string
+          nullable: true
+    SdkCredentialsController.ApiSdkCredentialsRole:
+      required:
+      - id
+      - name
+      - permissions
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        permissions:
+          type: object
+          properties:
+            FLOW:
+              type: array
+            EXECUTION:
+              type: array
+            TRIGGER:
+              type: array
+            NAMESPACE:
+              type: array
+            KVSTORE:
+              type: array
+            REUSABLE_INPUTS:
+              type: array
+            DASHBOARD:
+              type: array
+            SECRET:
+              type: array
+            CREDENTIAL:
+              type: array
+            BLUEPRINT:
+              type: array
+            APP:
+              type: array
+            AUDITLOG:
+              type: array
+            TESTSUITE:
+              type: array
+            ASSET:
+              type: array
+            USER:
+              type: array
+            GROUP:
+              type: array
+            ROLE:
+              type: array
+            BINDING:
+              type: array
+            SERVICE_ACCOUNT:
+              type: array
+            INVITATION:
+              type: array
+            COPILOT:
+              type: array
+            MCP_SERVER:
+              type: array
+            SUPPORT:
+              type: array
+            POLICY:
+              type: array
+            CASE:
+              type: array
+            PROMOTION_TARGET:
+              type: array
+            APP_EXECUTION:
+              type: array
+            NAMESPACE_FILE:
+              type: array
+            TESTSUITE_RUN:
+              type: array
+            TENANT_ACCESS:
+              type: array
+            SECURITY_INTEGRATION:
+              type: array
+            CASE_TEMPLATE:
+              type: array
+            CONCURRENCY_LIMIT:
+              type: array
+            SYSTEM_SETTINGS:
+              type: array
+            BANNER:
+              type: array
+            KILL_SWITCH:
+              type: array
+            TENANT:
+              type: array
+            VERSIONED_PLUGIN:
+              type: array
+            WORKER_GROUP:
+              type: array
+            WORKER_QUEUE:
+              type: array
+            INSTANCE:
+              type: array
+            UNKNOWN:
+              type: array
+    SdkCredentialsController.ApiSdkCredentialsStatus:
+      required:
+      - defaultRole
+      - level
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/SdkDefaultAuthenticationResolver.Level'
+        defaultRole:
+          $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsRole'
+    SdkCredentialsController.Scope:
+      type: string
+      enum:
+      - TENANT
+      - NAMESPACE
+    SdkDefaultAuthenticationResolver.Level:
+      type: string
+      enum:
+      - NAMESPACE
+      - TENANT
+      - CONFIG
+      - NONE
     SearchRequest:
       type: object
       allOf:
@@ -48080,6 +48334,8 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/RetentionPolicy'
+        provisionSdkCredentials:
+          type: boolean
     SlaConfig:
       type: object
       properties:
