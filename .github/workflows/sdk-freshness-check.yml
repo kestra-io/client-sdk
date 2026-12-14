@@ -141,11 +141,8 @@ jobs:
         run: sh run-tests.sh "$KESTRA_VERSION" --no-build
 
       # --- Alert only on failure ---
-      # Uses the org-standard composite (kestra-io/actions/composite/slack-status)
-      # so the channel override actually routes: it embeds `channel` inside the
-      # Slack payload, which the org SLACK_WEBHOOK_URL webhook honours. Posting
-      # via 8398a7/action-slack with `status: custom` dropped the channel input
-      # and the message fell back to the webhook's default DM destination.
+      # Uses the org-standard composite (kestra-io/actions/composite/slack-status);
+      # the plugins webhook is bound to its channel.
       - name: Notify Slack on failure
         if: failure()
         uses: kestra-io/actions/composite/slack-status@main
