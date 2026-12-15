@@ -9323,12 +9323,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-        '423':
-          description: Asset locked
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
         '200':
           description: createAsset 200 response
           content:
