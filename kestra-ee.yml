@@ -44656,6 +44656,9 @@ components:
             $ref: '#/components/schemas/LoopRun.Parent'
         parseValues:
           type: boolean
+        valuesFromUri:
+          type: boolean
+          nullable: true
     LoopRun.Parent:
       type: object
       properties:
