@@ -39629,6 +39629,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LoopRun.Parent'
+        valuesFromUri:
+          type: boolean
+          nullable: true
     LoopRun.Parent:
       type: object
       properties:
