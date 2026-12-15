@@ -236,8 +236,10 @@ func jsonTokenToYAMLNode(dec *json.Decoder, tok json.Token) (*yaml.Node, error) 
 		}
 	case string:
 		n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: t}
-		if strings.Contains(t, "\n") {
+		if canUseLiteralBlockStyle(t) {
 			n.Style = yaml.LiteralStyle
+		} else if strings.Contains(t, "\n") {
+			n.Style = yaml.DoubleQuotedStyle
 		} else if isAmbiguousYAMLString(t) {
 			n.Style = yaml.DoubleQuotedStyle
 		}
@@ -260,6 +262,14 @@ func jsonTokenToYAMLNode(dec *json.Decoder, tok json.Token) (*yaml.Node, error) 
 	default:
 		return nil, fmt.Errorf("unexpected token %v", tok)
 	}
+}
+
+// canUseLiteralBlockStyle reports whether s is multi-line and yaml.v3 can emit
+// it as a literal block (| |- |+) that reads back unchanged. Two shapes break:
+// a leading newline loses its blank line, and a leading tab makes the block
+// unparseable. Those are double-quoted instead.
+func canUseLiteralBlockStyle(s string) bool {
+	return strings.Contains(s, "\n") && s[0] != '\n' && s[0] != '\t'
 }
 
 // ambiguousYAMLWords are plain scalars that some YAML reader resolves to a

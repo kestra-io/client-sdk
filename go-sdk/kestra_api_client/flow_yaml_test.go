@@ -500,6 +500,81 @@ func TestFlowToYAML_PlainStringsStayPlain(t *testing.T) {
 	}
 }
 
+// multilineStringCases are multi-line strings that must survive flowToYAML and
+// yaml.Unmarshal byte for byte. yaml.v3 emits some of them wrongly as a
+// literal block (a dropped leading blank line, or a tab-led first line that
+// does not parse), so those must be quoted instead.
+var multilineStringCases = []string{
+	// leading newlines
+	"\na", "\n\na", "\n", "\n\n", "\n\n\n",
+	// leading tabs
+	"\tq\nr", "\t\nq", " \n\tq", "\n\tq", "a\n\tb", "\t\n", " \tq\nr", "  \t\nq", "\t \nq",
+	// leading spaces on the first line
+	" a\nb", "  \na", " \n", " \n\n", "  a\n  b\n",
+	// carriage returns
+	"a\r\nb", "a\rb\nc", "\r\na", "a\r\n", "\ra\nb",
+	// control characters
+	"a\x00b\nc", "a\x1bb\nc", "a\x07b\nc", "a\nb\x7f", "a\u0085b\nc", "a\u2028b\nc",
+	// trailing spaces and newlines
+	"a \nb", "a\n", "a\n\n\n", "a\nb \n", "a\n \n", "a\n\n b",
+	// ordinary scripts
+	"echo 1\necho 2\n", "#!/bin/sh\necho hi", "a\nb", "a\n\nb\n", "line 1\n  indented\nline 3",
+	// non-ASCII and indicator characters
+	"héllo\nwörld", "- a\n- b", "key: value\nother: 1", "a\n# c", "'a'\n\"b\"",
+}
+
+func TestFlowToYAML_MultilineStringsRoundTrip(t *testing.T) {
+	for _, want := range multilineStringCases {
+		flow := map[string]interface{}{
+			"id": "ml", "namespace": "company.team",
+			"tasks": []map[string]interface{}{{
+				"id": "t", "type": "io.kestra.plugin.scripts.shell.Script", "script": want,
+			}},
+		}
+		out, err := flowToYAML(flow)
+		if err != nil {
+			t.Errorf("%q: flowToYAML returned error: %v", want, err)
+			continue
+		}
+		var back struct {
+			Tasks []struct {
+				Script string `yaml:"script"`
+			} `yaml:"tasks"`
+		}
+		if err := yaml.Unmarshal([]byte(out), &back); err != nil {
+			t.Errorf("%q: emitted YAML does not parse: %v\n%s", want, err, out)
+			continue
+		}
+		if len(back.Tasks) != 1 || back.Tasks[0].Script != want {
+			t.Errorf("%q: round-trip changed the value to %q\n%s", want, back.Tasks[0].Script, out)
+		}
+	}
+}
+
+func TestFlowToYAML_ReadableScriptsStayLiteralBlocks(t *testing.T) {
+	for script, wantHeader := range map[string]string{
+		"echo 1\necho 2\n":      "script: |\n",
+		"#!/bin/sh\necho hi":    "script: |-\n",
+		"a\n\n\n":               "script: |+\n",
+		"line 1\n  indented\nz": "script: |-\n",
+		"héllo\nwörld\n":        "script: |\n",
+	} {
+		flow := map[string]interface{}{
+			"id": "ml", "namespace": "company.team",
+			"tasks": []map[string]interface{}{{
+				"id": "t", "type": "io.kestra.plugin.scripts.shell.Script", "script": script,
+			}},
+		}
+		out, err := flowToYAML(flow)
+		if err != nil {
+			t.Fatalf("%q: flowToYAML returned error: %v", script, err)
+		}
+		if !strings.Contains(out, wantHeader) {
+			t.Errorf("%q: expected literal block header %q in:\n%s", script, wantHeader, out)
+		}
+	}
+}
+
 // Kestra before 2.0.11 only accepts a YAML sequence for tags (2.0.11+ accepts one too), so a
 // literal list is emitted as a sequence; a Pebble expression is emitted as a string.
 func TestFlowToYAML_WorkerSelectorTagsAreASequenceAndAnExpressionAString(t *testing.T) {
