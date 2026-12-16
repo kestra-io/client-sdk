@@ -22318,6 +22318,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -22392,6 +22400,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -23878,6 +23894,14 @@ paths:
         schema:
           type: boolean
           default: true
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: override
         in: query
         description: If namespace of all provided flows should be overridden
@@ -24021,6 +24045,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -37127,6 +37159,10 @@ components:
         draft:
           type: boolean
           description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+        message:
+          maxLength: 500
+          type: string
+          description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
         labels:
           description: Labels as a list of Label (key/value pairs) or as a map of string to string.
           oneOf:
@@ -42719,6 +42755,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
@@ -42885,6 +42925,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
@@ -43011,6 +43055,8 @@ components:
             type: boolean
           draft:
             type: boolean
+          message:
+            type: string
           labels:
             type: array
             items:
@@ -43287,6 +43333,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
