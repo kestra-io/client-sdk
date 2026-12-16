@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -236,8 +237,10 @@ func jsonTokenToYAMLNode(dec *json.Decoder, tok json.Token) (*yaml.Node, error) 
 		}
 	case string:
 		n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: t}
-		if strings.Contains(t, "\n") {
+		if canUseLiteralBlockStyle(t) {
 			n.Style = yaml.LiteralStyle
+		} else if strings.Contains(t, "\n") {
+			n.Style = yaml.DoubleQuotedStyle
 		} else if isAmbiguousYAMLString(t) {
 			n.Style = yaml.DoubleQuotedStyle
 		}
@@ -260,6 +263,23 @@ func jsonTokenToYAMLNode(dec *json.Decoder, tok json.Token) (*yaml.Node, error) 
 	default:
 		return nil, fmt.Errorf("unexpected token %v", tok)
 	}
+}
+
+// canUseLiteralBlockStyle reports whether s is multi-line and yaml.v3 can emit
+// it as a literal block (| |- |+) that reads back unchanged. Two shapes break:
+// a leading line break loses its blank line, and a leading tab makes the block
+// unparseable. yaml.v3 counts U+2028 and U+2029 as line breaks as well as \n,
+// so the first rune is checked, not just the first byte. Those strings are
+// double-quoted instead.
+func canUseLiteralBlockStyle(s string) bool {
+	if !strings.Contains(s, "\n") {
+		return false
+	}
+	switch r, _ := utf8.DecodeRuneInString(s); r {
+	case '\n', '\t', '\u2028', '\u2029':
+		return false
+	}
+	return true
 }
 
 // ambiguousYAMLWords are plain scalars that some YAML reader resolves to a
