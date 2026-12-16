@@ -507,6 +507,8 @@ func TestFlowToYAML_PlainStringsStayPlain(t *testing.T) {
 var multilineStringCases = []string{
 	// leading newlines
 	"\na", "\n\na", "\n", "\n\n", "\n\n\n",
+	// leading Unicode line separators (yaml.v3 treats U+2028 and U+2029 as line breaks)
+	"\u2028\na", "\u2029\na", "\u2028\n", "\u2029\n\nb",
 	// leading tabs
 	"\tq\nr", "\t\nq", " \n\tq", "\n\tq", "a\n\tb", "\t\n", " \tq\nr", "  \t\nq", "\t \nq",
 	// leading spaces on the first line
@@ -545,8 +547,12 @@ func TestFlowToYAML_MultilineStringsRoundTrip(t *testing.T) {
 			t.Errorf("%q: emitted YAML does not parse: %v\n%s", want, err, out)
 			continue
 		}
-		if len(back.Tasks) != 1 || back.Tasks[0].Script != want {
-			t.Errorf("%q: round-trip changed the value to %q\n%s", want, back.Tasks[0].Script, out)
+		if len(back.Tasks) != 1 {
+			t.Errorf("%q: expected 1 task, got %d\n%s", want, len(back.Tasks), out)
+			continue
+		}
+		if got := back.Tasks[0].Script; got != want {
+			t.Errorf("%q: round-trip changed the value to %q\n%s", want, got, out)
 		}
 	}
 }
