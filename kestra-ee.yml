@@ -20689,6 +20689,14 @@ paths:
         schema:
           type: string
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
@@ -20769,6 +20777,14 @@ paths:
         schema:
           type: string
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
@@ -20849,6 +20865,14 @@ paths:
           type: integer
           format: int32
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
