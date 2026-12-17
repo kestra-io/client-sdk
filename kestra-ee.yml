@@ -21009,6 +21009,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
           description: if the execution cannot be restarted
           content:
@@ -21616,6 +21622,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
           description: if the task run state cannot be changed
           content:
