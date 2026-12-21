@@ -1,10 +1,14 @@
 name: Check release ref
-description: Refuses snapshot versions and release tags not reachable from main or a releases/* branch (needs a fetch-depth 0 checkout)
+description: Refuses snapshot versions and release tags not reachable from main or a releases/* branch, except an X.Y.0-rcN tag on next/vX.Y when allow-rc-from-next is set (needs a fetch-depth 0 checkout)
 
 inputs:
   version:
     description: The version resolved from the release tag
     required: true
+  allow-rc-from-next:
+    description: Also accept an X.Y.0-rcN version whose tag is reachable from next/vX.Y, so plugin-kestra can release against a Kestra RC. Never set it for Go, where the tag itself is the release.
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -13,6 +17,7 @@ runs:
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
+        ALLOW_RC_FROM_NEXT: ${{ inputs.allow-rc-from-next }}
       run: |
         if [[ "$VERSION" =~ SNAPSHOT|snapshot|\.dev ]]; then
           echo "::error::$VERSION is a snapshot version: snapshots are published from next/* pushes, never from a tag"
@@ -24,5 +29,15 @@ runs:
             exit 0
           fi
         done
+        # A Kestra X.Y RC is only compatible with next/vX.Y, so the RC tag may come from that branch only.
+        if [[ "$ALLOW_RC_FROM_NEXT" == "true" && "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.0-rc[0-9]+$ ]]; then
+          next_branch="refs/remotes/origin/next/v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+          if git show-ref --verify --quiet "$next_branch" && git merge-base --is-ancestor "$GITHUB_SHA" "$next_branch"; then
+            echo "$GITHUB_REF_NAME is an RC reachable from ${next_branch#refs/remotes/origin/}"
+            exit 0
+          fi
+          echo "::error::$GITHUB_REF_NAME is not reachable from main, a releases/* branch or ${next_branch#refs/remotes/origin/}: an X.Y.0-rcN release is cut from next/vX.Y only"
+          exit 1
+        fi
         echo "::error::$GITHUB_REF_NAME is not reachable from main or a releases/* branch: releases are only cut from those"
         exit 1
