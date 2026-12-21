@@ -4,6 +4,9 @@ name: Java SDK release
 # Push a tag like `v1.0.13-java` to publish that version to Maven Central. The
 # tag is cut from an already-green release branch, so this workflow only builds
 # and publishes — tests run on push/PR via java-sdk.yml.
+# Exception: an X.Y.0-rcN tag comes from next/vX.Y, whose tests run on the develop
+# image (possibly already X.Y+1), so it is tested against the matching Kestra RC
+# image first.
 on:
   push:
     tags:
@@ -13,6 +16,9 @@ jobs:
   publish:
     name: Publish Java SDK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+      id-token: write # GCP auth to pull the Kestra EE RC image
     defaults:
       run:
         working-directory: ./java/java-sdk
@@ -33,6 +39,8 @@ jobs:
         uses: ./.github/actions/check-release-ref
         with:
           version: ${{ steps.version.outputs.version }}
+          # plugin-kestra releases against a Kestra RC, so it needs an X.Y.0-rcN client cut from next/vX.Y
+          allow-rc-from-next: "true"
 
       # Caches
       - name: Gradle cache
@@ -56,6 +64,45 @@ jobs:
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # RC test: next/vX.Y is tested on develop, not on the Kestra RC this client targets
+      - name: Resolve the Kestra RC image to test against
+        id: rc
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "$VERSION" =~ -rc[0-9]+$ ]]; then
+            echo "kestra_version=v$VERSION" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: GCP - Auth as ci-reader through WIF
+        if: steps.rc.outputs.kestra_version != ''
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_READER_SERVICE_ACCOUNT }}
+
+      - name: configure docker access to GCP registry for EE image
+        if: steps.rc.outputs.kestra_version != ''
+        run: gcloud auth configure-docker europe-west1-docker.pkg.dev
+
+      - name: Select license file
+        if: steps.rc.outputs.kestra_version != ''
+        id: license
+        uses: ./.github/actions/set-license-file
+        with:
+          kestra_version: ${{ steps.rc.outputs.kestra_version }}
+          license_file: ${{ secrets.KESTRA_EE_UNIT_TEST_LICENSE_FILE }}
+          license_legacy_file: ${{ secrets.KESTRA_EE_UNIT_TEST_LICENSE_LEGACY_FILE }}
+
+      - name: Test against the Kestra RC image
+        if: steps.rc.outputs.kestra_version != ''
+        env:
+          KESTRA_VERSION: ${{ steps.rc.outputs.kestra_version }}
+          LICENSE: ${{ steps.license.outputs.license }}
+        run: |
+          echo "$LICENSE" | base64 -d > ../../test-utils/docker-setup/application-secrets.yml
+          sh run-tests.sh "$KESTRA_VERSION"
+
       # Publish
       - name: Publish - Release package to Maven Central
         env:
@@ -77,7 +124,7 @@ jobs:
         uses: marvinpinto/action-automatic-releases@d68defdd11f9dcc7f52f35c1b7c236ee7513bcc1 # latest
         with:
           repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
+          prerelease: ${{ contains(steps.version.outputs.version, '-rc') }}
           files: |
             build/libs/*.jar
 
