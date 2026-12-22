@@ -388,7 +388,9 @@ asserted by every SDK's offline test. (JavaScript support is tracked separately 
 
 **Where to target a PR:** `main` if the change works against the released Kestra, `next/v<X.Y>` if it needs an endpoint or behaviour that only exists on Kestra `develop`.
 
-**Releases** are cut by tags on `main` or `releases/*` only, one tag per language (`vX.Y.Z-java`, `vX.Y.Z-python`, `vX.Y.Z-javascript`, `go-sdk/vX.Y.Z`), pushed one at a time: GitHub creates no `push` event when more than three tags arrive in one push. The release workflows refuse a tag that is not reachable from `main` or `releases/*`, and refuse snapshot versions (`-SNAPSHOT`, `.dev`).
+**Releases** are cut by tags on `main` or `releases/*` only (Java RCs excepted, see below), one tag per language (`vX.Y.Z-java`, `vX.Y.Z-python`, `vX.Y.Z-javascript`, `go-sdk/vX.Y.Z`), pushed one at a time: GitHub creates no `push` event when more than three tags arrive in one push. The release workflows refuse a tag that is not reachable from `main` or `releases/*`, and refuse snapshot versions (`-SNAPSHOT`, `.dev`).
+
+**Java RC releases** are the one exception: when Kestra publishes `X.Y.0-rcN`, `vX.Y.0-rcN-java` may be tagged on `next/v<X.Y>`. The Java release workflow accepts it, runs the Java tests against the `vX.Y.0-rcN` Kestra EE image, then publishes `io.kestra:kestra-api-client:X.Y.0-rcN` as a pre-release, so plugin-kestra can release against the Kestra RC. Other languages never tag on `next/*`.
 
 **Snapshots** of `next/v<X.Y>` (after its tests pass):
 
