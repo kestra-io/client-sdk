@@ -40479,6 +40479,8 @@ components:
           type: string
         impersonatedBy:
           type: string
+        instanceOwner:
+          type: boolean
     BaseResource_PatchRequest_:
       type: object
       properties:
