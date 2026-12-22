@@ -18464,7 +18464,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the execution cannot be restarted
+          description: if the execution cannot be restarted, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -18718,7 +18718,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the task run state cannot be changed
+          description: if the task run state cannot be changed, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -35934,6 +35934,8 @@ components:
           type: string
         impersonatedBy:
           type: string
+        instanceOwner:
+          type: boolean
     BaseResource_PatchRequest_:
       type: object
       properties:
