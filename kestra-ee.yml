@@ -20768,8 +20768,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the execution cannot be restarted
+          description: if the execution cannot be restarted, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -21303,8 +21309,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the task run state cannot be changed
+          description: if the task run state cannot be changed, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -37772,6 +37784,8 @@ components:
         flowRevision:
           type: integer
           format: int32
+        lastTaskRun:
+          $ref: '#/components/schemas/ApiLightExecution.LastTaskRun'
         inputs:
           type: object
           additionalProperties:
@@ -37795,6 +37809,17 @@ components:
           $ref: '#/components/schemas/ExecutionKind'
         loopRun:
           $ref: '#/components/schemas/ApiLoopRun'
+    ApiLightExecution.LastTaskRun:
+      required:
+      - attempts
+      - taskId
+      type: object
+      properties:
+        taskId:
+          type: string
+        attempts:
+          type: integer
+          format: int32
     ApiLoopRun:
       required:
       - taskId
