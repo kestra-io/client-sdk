@@ -35553,6 +35553,237 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/{tenant}/traces:
+    get:
+      tags:
+      - Traces
+      summary: Search for spans, the most recent first by default
+      operationId: search_2
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: filters
+        in: query
+        description: 'Filters. PHP-style nested query is used - examples: `filters[namespace][EQUALS]=company.team`, `filters[flowId][EQUALS]=hello-world`, `filters[traceId][EQUALS]=0af7651916cd43dd8448eb211c80319c`, `filters[startDate][GREATER_THAN]=2026-01-01T00:00:00Z`'
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/QueryFilter'
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: search_2 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/traces/executions/{executionId}:
+    get:
+      tags:
+      - Traces
+      summary: Get the spans of a specific execution, ordered by start date
+      operationId: searchByExecution_1
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: executionId
+        in: path
+        description: The execution id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: searchByExecution_1 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/traces/{id}:
+    get:
+      tags:
+      - Traces
+      summary: Get the spans of a trace, ordered by start date
+      operationId: searchByTraceId
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: id
+        in: path
+        description: The trace id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: searchByTraceId 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/{tenant}/triggers/backfill/create:
     put:
       tags:
@@ -36350,6 +36581,7 @@ paths:
           - TRIGGER_ID
           - TRIGGER_STATE
           - EXECUTION_ID
+          - TRACE_ID
           - TASK_ID
           - LOOP_RUN_VALUE
           - OPERATION_ID
@@ -46297,6 +46529,19 @@ components:
         total:
           type: integer
           format: int64
+    PagedResults_SpanEntry_:
+      required:
+      - results
+      - total
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpanEntry'
+        total:
+          type: integer
+          format: int64
     PagedResults_Tenant_:
       required:
       - results
@@ -47266,6 +47511,7 @@ components:
       - triggerId
       - triggerState
       - executionId
+      - traceId
       - taskId
       - loopRunValue
       - operationId
@@ -47335,6 +47581,7 @@ components:
       - TRIGGER_ID
       - TRIGGER_STATE
       - EXECUTION_ID
+      - TRACE_ID
       - TASK_ID
       - LOOP_RUN_VALUE
       - OPERATION_ID
@@ -48759,6 +49006,77 @@ components:
       - TASKS
       - TRIGGERS
       - INPUTS
+    SpanEntry:
+      required:
+      - name
+      - spanId
+      - startDate
+      - traceId
+      type: object
+      properties:
+        namespace:
+          type: string
+          nullable: true
+        flowId:
+          type: string
+          nullable: true
+        executionId:
+          type: string
+          nullable: true
+        taskId:
+          type: string
+          nullable: true
+        traceId:
+          type: string
+        spanId:
+          type: string
+        parentSpanId:
+          type: string
+          nullable: true
+        name:
+          type: string
+        kind:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+        statusCode:
+          type: string
+          nullable: true
+        statusMessage:
+          type: string
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+        attributes:
+          type: object
+          additionalProperties:
+            type: object
+          nullable: true
+        events:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SpanEntry.SpanEvent'
+    SpanEntry.SpanEvent:
+      type: object
+      properties:
+        name:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          additionalProperties:
+            type: object
+          nullable: true
     State:
       required:
       - current

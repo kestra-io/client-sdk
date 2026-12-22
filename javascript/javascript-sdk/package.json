@@ -70,6 +70,8 @@
     "./tenants": "./dist/tenants.js",
     "./tenants-admin": "./dist/tenants-admin.js",
     "./test-suites": "./dist/test-suites.js",
+    "./traces": "./dist/traces.js",
+    "./traces-admin": "./dist/traces-admin.js",
     "./triggers": "./dist/triggers.js",
     "./users": "./dist/users.js",
     "./worker-auth": "./dist/worker-auth.js",
