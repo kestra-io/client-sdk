@@ -10558,7 +10558,7 @@ paths:
       tags:
       - Assets
       summary: Create or update multiple assets
-      description: 'Every document is upserted on its id, except one naming a deployment in its `partOf` while an asset with that id already exists outside that deployment: it is left untouched and reported as skipped. With `dryRun`, the payload is validated and classified without being written, which is what an import preview needs.'
+      description: 'Every document is upserted on its id, except one naming a deployment in its `partOf` while an asset with that id already exists outside that deployment: it is left untouched and reported as skipped. With `dryRun`, the payload is validated and classified without being written, which is what an import preview needs. An ID held by an asset in a namespace you cannot see is rejected with a 409.'
       operationId: createAssets
       parameters:
       - name: dryRun
@@ -10584,6 +10584,12 @@ paths:
               type: string
         required: true
       responses:
+        '409':
+          description: An asset with the same ID already exists in a namespace you cannot see
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '423':
           description: Asset locked
           content:
