@@ -5978,6 +5978,14 @@ paths:
       summary: Create a tenant
       description: Instance-owner-only.
       operationId: create_2
+      parameters:
+      - name: provisionSdkCredentials
+        in: query
+        description: Whether to provision default SDK credentials for the tenant
+        explode: false
+        schema:
+          type: boolean
+          default: false
       requestBody:
         content:
           application/json:
@@ -10516,12 +10524,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-        '423':
-          description: Asset locked
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
         '200':
           description: createAsset 200 response
           content:
@@ -10556,7 +10558,7 @@ paths:
       tags:
       - Assets
       summary: Create or update multiple assets
-      description: 'Every document is upserted on its id, except one naming a deployment in its `partOf` while an asset with that id already exists outside that deployment: it is left untouched and reported as skipped. With `dryRun`, the payload is validated and classified without being written, which is what an import preview needs.'
+      description: 'Every document is upserted on its id, except one naming a deployment in its `partOf` while an asset with that id already exists outside that deployment: it is left untouched and reported as skipped. With `dryRun`, the payload is validated and classified without being written, which is what an import preview needs. An ID held by an asset in a namespace you cannot see is rejected with a 409.'
       operationId: createAssets
       parameters:
       - name: dryRun
@@ -10582,6 +10584,12 @@ paths:
               type: string
         required: true
       responses:
+        '409':
+          description: An asset with the same ID already exists in a namespace you cannot see
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '423':
           description: Asset locked
           content:
@@ -11301,6 +11309,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssetRelationGraph'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/assets/{id}/descendants/summary:
+    get:
+      tags:
+      - Assets
+      summary: Count the assets under an asset, at any depth of partOf, per namespace
+      description: A namespace the caller may not see is counted without its name.
+      operationId: getAssetDescendantSummary
+      parameters:
+      - name: id
+        in: path
+        description: The asset id
+        required: true
+        schema:
+          type: string
+      - name: excludeSource
+        in: query
+        description: Leave out the descendants whose `system.source` metadata is this value, such as the resources a deployment tool wrote itself
+        explode: false
+        schema:
+          type: string
+          nullable: true
+      - name: includeDepending
+        in: query
+        description: Also count the assets outside the tree that declare a DEPENDS_ON on the asset or on an asset under it
+        explode: false
+        schema:
+          type: boolean
+          default: false
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: getAssetDescendantSummary 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetsController.ApiDescendantSummary'
         '401':
           description: Authentication required
           content:
@@ -14616,7 +14687,7 @@ paths:
       tags:
       - Cases
       summary: Create a case from a task run, or attach to a matching open case
-      description: 'Creates a case from a task run, or attaches the triggering execution to a matching already-open case, used by the `CreateCase` plugin task. A match is the same tenant + `deduplicationKey` when one is set, otherwise the same flow namespace/id + task id, and always the same execution kind, so a test or Playground run never joins a case opened by a production run nor the reverse. The find-or-create is serialized per match through a lock, and fails with a 503 when the lock cannot be taken in time rather than risk a duplicate case. The case is pre-filled from `templateId`, or from the tenant''s default template when unset. Unlike #createCaseFromRequest, a title/description sent by the task is stored verbatim since the task has already rendered it; only the template''s title pattern and description are rendered here.'
+      description: 'Creates a case from a task run, or attaches the triggering execution to a matching already-open case and updates that case with the title, description and assets the task sends, used by the `CreateCase` plugin task. A match is the same tenant + `deduplicationKey` when one is set, otherwise the same flow namespace/id + task id, and always the same execution kind, so a test or Playground run never joins a case opened by a production run nor the reverse. The find-or-create is serialized per match through a lock, and fails with a 503 when the lock cannot be taken in time rather than risk a duplicate case. The case is pre-filled from `templateId`, or from the tenant''s default template when unset. Unlike #createCaseFromRequest, a title/description sent by the task is stored verbatim since the task has already rendered it; only the template''s title pattern and description are rendered here.'
       operationId: createFromTask
       parameters:
       - name: tenant
@@ -18523,7 +18594,8 @@ paths:
     post:
       tags:
       - Executions
-      summary: Set labels on a list of executions asynchronously
+      summary: Add or update labels on a list of executions asynchronously
+      description: 'The labels are merged into the existing labels of each execution: labels with the same key are updated, other existing labels are kept. System labels (`system.*`) cannot be set'
       operationId: setLabelsOnTerminatedExecutionsByIds
       parameters:
       - name: tenant
@@ -18582,7 +18654,8 @@ paths:
     post:
       tags:
       - Executions
-      summary: Set label on executions filter by query parameters asynchronously
+      summary: Add or update labels on executions filtered by query parameters asynchronously
+      description: 'The labels are merged into the existing labels of each execution: labels with the same key are updated, other existing labels are kept. System labels (`system.*`) cannot be set'
       operationId: setLabelsOnTerminatedExecutionsByQuery
       parameters:
       - name: filters
@@ -18600,7 +18673,7 @@ paths:
         schema:
           type: string
       requestBody:
-        description: The labels to add to the execution
+        description: The labels to add or update on each execution
         content:
           application/json:
             schema:
@@ -20528,7 +20601,8 @@ paths:
     post:
       tags:
       - Executions
-      summary: Add or update labels of a terminated execution
+      summary: Replace the labels of a terminated execution
+      description: 'Replaces all non-system labels of the execution with the labels in the request body: existing labels that are not sent again are removed. System labels (`system.*`) are always kept. To add labels without removing the existing ones, use `/labels/by-ids`'
       operationId: setLabelsOnTerminatedExecution
       parameters:
       - name: executionId
@@ -20543,7 +20617,7 @@ paths:
         schema:
           type: string
       requestBody:
-        description: The labels to add to the execution
+        description: 'The complete list of labels of the execution: existing non-system labels that are not listed are removed'
         content:
           application/json:
             schema:
@@ -20684,11 +20758,25 @@ paths:
         schema:
           type: string
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
         schema:
           type: string
+      requestBody:
+        description: The outputs to use, by id of a task run the replay reuses. They replace all the outputs of that task run.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutionController.ReplayWithOverridesRequest'
       responses:
         '200':
           description: On success
@@ -20697,7 +20785,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Execution'
         '409':
-          description: if the execution cannot be replayed
+          description: if the execution cannot be replayed, or if an overridden task run is not reused by the replay
           content:
             application/problem+json:
               schema:
@@ -20758,6 +20846,14 @@ paths:
         schema:
           type: string
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
@@ -20838,6 +20934,14 @@ paths:
           type: integer
           format: int32
           nullable: true
+      - name: kind
+        in: query
+        description: 'The kind of the new execution: PLAYGROUND reuses the results of an execution of another kind in the playground, defaults to the original execution''s kind'
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ExecutionKind'
       - name: tenant
         in: path
         required: true
@@ -20974,8 +21078,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the execution cannot be restarted
+          description: if the execution cannot be restarted, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -20994,6 +21104,78 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '500':
           description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+  /api/v1/{tenant}/executions/{executionId}/actions/resubmit:
+    post:
+      tags:
+      - Executions
+      summary: Re-submit a submitted task run to the Worker
+      operationId: resubmitTaskRun
+      parameters:
+      - name: executionId
+        in: path
+        description: The execution id
+        required: true
+        schema:
+          type: string
+      - name: taskRunId
+        in: query
+        description: The task run id
+        required: true
+        explode: false
+        schema:
+          minLength: 1
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: On success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Execution'
+        '400':
+          description: if the task run id is missing or blank
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: if the task run cannot be re-submitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: if the execution or the task run is not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: if the task definition is not found in the flow
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
           content:
             application/problem+json:
               schema:
@@ -21509,8 +21691,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Execution'
+        '404':
+          description: if the execution or its flow does not exist, or the flow was deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
-          description: if the task run state cannot be changed
+          description: if the task run state cannot be changed, or the flow is disabled
           content:
             application/problem+json:
               schema:
@@ -22310,6 +22498,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -22384,6 +22580,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -22611,6 +22815,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BulkResponse'
+        '400':
+          description: Validation errors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '401':
           description: Authentication required
           content:
@@ -22758,6 +22968,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BulkResponse'
+        '400':
+          description: Validation errors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '401':
           description: Authentication required
           content:
@@ -23870,6 +24086,14 @@ paths:
         schema:
           type: boolean
           default: true
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: override
         in: query
         description: If namespace of all provided flows should be overridden
@@ -24013,6 +24237,14 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: message
+        in: query
+        description: Why the flow changed, stored on the revision this save creates. A save that changes nothing creates no revision, so its message is not stored.
+        explode: false
+        schema:
+          maxLength: 500
+          type: string
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -32831,6 +33063,106 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/{tenant}/sdk-credentials:
+    post:
+      tags:
+      - SDK credentials
+      summary: Provision the default SDK credentials
+      description: Creates a service account bound to the SDK_TASKS role, or to the role given in 'roleId', and stores one of its API tokens as the default credentials of the tenant or of a namespace.
+      operationId: provision
+      parameters:
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Where the credentials apply
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsRequest'
+        required: true
+      responses:
+        '200':
+          description: provision 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsProvisioned'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/sdk-credentials/status:
+    get:
+      tags:
+      - SDK credentials
+      summary: Get the level the default SDK credentials resolve from
+      description: Only reports where the credentials come from, never their value, together with the role provisioning binds by default.
+      operationId: status
+      parameters:
+      - name: namespace
+        in: query
+        description: The namespace the credentials are resolved for; the tenant default is reported when omitted
+        explode: false
+        schema:
+          type: string
+          nullable: true
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: status 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsStatus'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/{tenant}/searchable_data/{executionId}:
     get:
       tags:
@@ -35290,6 +35622,237 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/{tenant}/traces:
+    get:
+      tags:
+      - Traces
+      summary: Search for spans, the most recent first by default
+      operationId: search_2
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: filters
+        in: query
+        description: 'Filters. PHP-style nested query is used - examples: `filters[namespace][EQUALS]=company.team`, `filters[flowId][EQUALS]=hello-world`, `filters[traceId][EQUALS]=0af7651916cd43dd8448eb211c80319c`, `filters[startDate][GREATER_THAN]=2026-01-01T00:00:00Z`'
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/QueryFilter'
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: search_2 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/traces/executions/{executionId}:
+    get:
+      tags:
+      - Traces
+      summary: Get the spans of a specific execution, ordered by start date
+      operationId: searchByExecution_1
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: executionId
+        in: path
+        description: The execution id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: searchByExecution_1 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
+  /api/v1/{tenant}/traces/{id}:
+    get:
+      tags:
+      - Traces
+      summary: Get the spans of a trace, ordered by start date
+      operationId: searchByTraceId
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: sort
+        in: query
+        description: The sort of current page
+        explode: false
+        schema:
+          type: array
+          nullable: true
+          items:
+            type: string
+      - name: id
+        in: path
+        description: The trace id
+        required: true
+        schema:
+          type: string
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: searchByTraceId 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_SpanEntry_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/{tenant}/triggers/backfill/create:
     put:
       tags:
@@ -36080,6 +36643,7 @@ paths:
           - EMAIL
           - TIME_RANGE
           - PARENT_ID
+          - ANCESTOR_ID
           - ORIGIN
           - SOURCE_ID
           - TARGET_ID
@@ -36087,6 +36651,7 @@ paths:
           - TRIGGER_ID
           - TRIGGER_STATE
           - EXECUTION_ID
+          - TRACE_ID
           - TASK_ID
           - LOOP_RUN_VALUE
           - OPERATION_ID
@@ -37019,6 +37584,10 @@ components:
         draft:
           type: boolean
           description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+        message:
+          maxLength: 500
+          type: string
+          description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
         labels:
           description: Labels as a list of Label (key/value pairs) or as a map of string to string.
           oneOf:
@@ -38013,6 +38582,8 @@ components:
         flowRevision:
           type: integer
           format: int32
+        lastTaskRun:
+          $ref: '#/components/schemas/ApiLightExecution.LastTaskRun'
         inputs:
           type: object
           additionalProperties:
@@ -38036,6 +38607,17 @@ components:
           $ref: '#/components/schemas/ExecutionKind'
         loopRun:
           $ref: '#/components/schemas/ApiLoopRun'
+    ApiLightExecution.LastTaskRun:
+      required:
+      - attempts
+      - taskId
+      type: object
+      properties:
+        taskId:
+          type: string
+        attempts:
+          type: integer
+          format: int32
     ApiLoopRun:
       required:
       - taskId
@@ -39346,12 +39928,15 @@ components:
       type: object
       properties:
         status:
+          title: The status of this asset.
           type: string
         ttl:
+          title: When this asset expires, as a UTC timestamp with millisecond precision (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'); empty for no expiry.
           pattern: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)?
           type: string
-          x-pattern-message: must be a UTC instant with millis (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'), or empty for no expiry
+          x-pattern-message: must be a UTC timestamp with millisecond precision (yyyy-MM-dd'T'HH:mm:ss.SSS'Z'), or empty for no expiry
         owner:
+          title: The owner of this asset.
           type: string
         partOf:
           title: The asset this one is part of.
@@ -39364,6 +39949,14 @@ components:
           maxItems: 50
           type: array
           description: 'Declaration only: turned into RELATED relations when the asset is written, and not persisted on the asset by the platform.'
+          nullable: true
+          items:
+            $ref: '#/components/schemas/AssetRelationRef'
+        dependsOn:
+          title: Assets this one depends on without being part of them.
+          maxItems: 50
+          type: array
+          description: 'Declaration only: turned into DEPENDS_ON relations from this asset when it is written, and not persisted on the asset by the platform. For a link `partOf` cannot hold because the asset already has a parent, such as a database a team creates inside its own deployment on a server another team owns.'
           nullable: true
           items:
             $ref: '#/components/schemas/AssetRelationRef'
@@ -39381,10 +39974,13 @@ components:
           minLength: 1
           type: string
         displayName:
+          title: The name shown for this asset in the UI.
           type: string
         description:
+          title: A description of this asset.
           type: string
         metadata:
+          title: Free-form metadata attached to this asset.
           type: object
           additionalProperties:
             type: object
@@ -39505,6 +40101,10 @@ components:
           title: The role this asset plays in the relation, for example primary or backup.
           maxLength: 100
           type: string
+          nullable: true
+        hidden:
+          title: Set when the referenced asset is in a namespace the caller may not see, in which case the reference carries no id, namespace or role.
+          type: boolean
           nullable: true
     AssetService.ChildrenPolicy:
       type: string
@@ -39670,6 +40270,27 @@ components:
         created:
           type: string
           format: date-time
+    AssetsController.ApiDescendantSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        namespaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetsController.ApiNamespaceCount'
+    AssetsController.ApiNamespaceCount:
+      type: object
+      properties:
+        namespace:
+          type: string
+          nullable: true
+        count:
+          type: integer
+          format: int32
+        visible:
+          type: boolean
     AssetsController.ApiParentRequest:
       required:
       - parentId
@@ -39911,6 +40532,7 @@ components:
           description: Whether to auto-register assets referenced dynamically at runtime that are not statically declared in inputs or outputs.
           allOf:
           - $ref: '#/components/schemas/Property_Boolean_'
+          default: 'true'
         inputs:
           description: The assets consumed as inputs.
           allOf:
@@ -40193,6 +40815,8 @@ components:
           type: string
         impersonatedBy:
           type: string
+        instanceOwner:
+          type: boolean
     BaseResource_PatchRequest_:
       type: object
       properties:
@@ -42279,6 +42903,16 @@ components:
           format: date-time
         status:
           $ref: '#/components/schemas/State.Type'
+    ExecutionController.ReplayWithOverridesRequest:
+      type: object
+      properties:
+        outputs:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: object
+          nullable: true
     ExecutionController.ReviewDecision:
       type: string
       enum:
@@ -42595,6 +43229,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
@@ -42761,6 +43399,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
@@ -42887,6 +43529,8 @@ components:
             type: boolean
           draft:
             type: boolean
+          message:
+            type: string
           labels:
             type: array
             items:
@@ -43163,6 +43807,10 @@ components:
           draft:
             type: boolean
             description: Whether this flow revision is a draft. Draft revisions are skipped when an execution starts without an explicit revision (webhooks, schedules, subflows, manual triggers). Executions can still target a draft by passing the revision explicitly.
+          message:
+            maxLength: 500
+            type: string
+            description: Why this revision was saved, written by whoever saved it. It is set on the save request, not in the YAML source, and cannot be changed afterwards.
           labels:
             description: Labels as a list of Label (key/value pairs) or as a map of string to string.
             oneOf:
@@ -44532,6 +45180,9 @@ components:
             $ref: '#/components/schemas/LoopRun.Parent'
         parseValues:
           type: boolean
+        valuesFromUri:
+          type: boolean
+          nullable: true
     LoopRun.Parent:
       type: object
       properties:
@@ -45272,6 +45923,9 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/ExecutionKind'
+        correlationId:
+          type: string
+          nullable: true
     Output:
       required:
       - id
@@ -45982,6 +46636,19 @@ components:
         total:
           type: integer
           format: int64
+    PagedResults_SpanEntry_:
+      required:
+      - results
+      - total
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpanEntry'
+        total:
+          type: integer
+          format: int64
     PagedResults_Tenant_:
       required:
       - results
@@ -46197,6 +46864,10 @@ components:
           items:
             $ref: '#/components/schemas/Plugin.PluginElementMetadata'
         assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plugin.PluginElementMetadata'
+        assetExporters:
           type: array
           items:
             $ref: '#/components/schemas/Plugin.PluginElementMetadata'
@@ -46944,6 +47615,7 @@ components:
       - email
       - timeRange
       - parentId
+      - ancestorId
       - origin
       - sourceId
       - targetId
@@ -46951,6 +47623,7 @@ components:
       - triggerId
       - triggerState
       - executionId
+      - traceId
       - taskId
       - loopRunValue
       - operationId
@@ -47013,6 +47686,7 @@ components:
       - EMAIL
       - TIME_RANGE
       - PARENT_ID
+      - ANCESTOR_ID
       - ORIGIN
       - SOURCE_ID
       - TARGET_ID
@@ -47020,6 +47694,7 @@ components:
       - TRIGGER_ID
       - TRIGGER_STATE
       - EXECUTION_ID
+      - TRACE_ID
       - TASK_ID
       - LOOP_RUN_VALUE
       - OPERATION_ID
@@ -47161,6 +47836,7 @@ components:
       - UPSTREAM_OF
       - PART_OF
       - RELATED
+      - DEPENDS_ON
       - WRITES
       - READS
       - UNKNOWN
@@ -47778,6 +48454,152 @@ components:
       - INSTANCE
       - TENANT
       - NAMESPACE
+    SdkCredentialsController.ApiSdkCredentialsProvisioned:
+      required:
+      - level
+      - roleId
+      - serviceAccountId
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/SdkDefaultAuthenticationResolver.Level'
+        serviceAccountId:
+          type: string
+        roleId:
+          type: string
+    SdkCredentialsController.ApiSdkCredentialsRequest:
+      required:
+      - scope
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/SdkCredentialsController.Scope'
+        namespace:
+          type: string
+          nullable: true
+        roleId:
+          type: string
+          nullable: true
+    SdkCredentialsController.ApiSdkCredentialsRole:
+      required:
+      - id
+      - name
+      - permissions
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        permissions:
+          type: object
+          properties:
+            FLOW:
+              type: array
+            EXECUTION:
+              type: array
+            TRIGGER:
+              type: array
+            NAMESPACE:
+              type: array
+            KVSTORE:
+              type: array
+            REUSABLE_INPUTS:
+              type: array
+            DASHBOARD:
+              type: array
+            SECRET:
+              type: array
+            CREDENTIAL:
+              type: array
+            BLUEPRINT:
+              type: array
+            APP:
+              type: array
+            AUDITLOG:
+              type: array
+            TESTSUITE:
+              type: array
+            ASSET:
+              type: array
+            USER:
+              type: array
+            GROUP:
+              type: array
+            ROLE:
+              type: array
+            BINDING:
+              type: array
+            SERVICE_ACCOUNT:
+              type: array
+            INVITATION:
+              type: array
+            COPILOT:
+              type: array
+            MCP_SERVER:
+              type: array
+            SUPPORT:
+              type: array
+            POLICY:
+              type: array
+            CASE:
+              type: array
+            PROMOTION_TARGET:
+              type: array
+            APP_EXECUTION:
+              type: array
+            NAMESPACE_FILE:
+              type: array
+            TESTSUITE_RUN:
+              type: array
+            TENANT_ACCESS:
+              type: array
+            SECURITY_INTEGRATION:
+              type: array
+            CASE_TEMPLATE:
+              type: array
+            CONCURRENCY_LIMIT:
+              type: array
+            SYSTEM_SETTINGS:
+              type: array
+            BANNER:
+              type: array
+            KILL_SWITCH:
+              type: array
+            TENANT:
+              type: array
+            VERSIONED_PLUGIN:
+              type: array
+            WORKER_GROUP:
+              type: array
+            WORKER_QUEUE:
+              type: array
+            INSTANCE:
+              type: array
+            UNKNOWN:
+              type: array
+    SdkCredentialsController.ApiSdkCredentialsStatus:
+      required:
+      - defaultRole
+      - level
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/SdkDefaultAuthenticationResolver.Level'
+        defaultRole:
+          $ref: '#/components/schemas/SdkCredentialsController.ApiSdkCredentialsRole'
+    SdkCredentialsController.Scope:
+      type: string
+      enum:
+      - TENANT
+      - NAMESPACE
+    SdkDefaultAuthenticationResolver.Level:
+      type: string
+      enum:
+      - NAMESPACE
+      - TENANT
+      - CONFIG
+      - NONE
     SearchRequest:
       type: object
       allOf:
@@ -48058,6 +48880,8 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/RetentionPolicy'
+        provisionSdkCredentials:
+          type: boolean
     SlaConfig:
       type: object
       properties:
@@ -48296,6 +49120,77 @@ components:
       - TASKS
       - TRIGGERS
       - INPUTS
+    SpanEntry:
+      required:
+      - name
+      - spanId
+      - startDate
+      - traceId
+      type: object
+      properties:
+        namespace:
+          type: string
+          nullable: true
+        flowId:
+          type: string
+          nullable: true
+        executionId:
+          type: string
+          nullable: true
+        taskId:
+          type: string
+          nullable: true
+        traceId:
+          type: string
+        spanId:
+          type: string
+        parentSpanId:
+          type: string
+          nullable: true
+        name:
+          type: string
+        kind:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+        statusCode:
+          type: string
+          nullable: true
+        statusMessage:
+          type: string
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+        attributes:
+          type: object
+          additionalProperties:
+            type: object
+          nullable: true
+        events:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SpanEntry.SpanEvent'
+    SpanEntry.SpanEvent:
+      type: object
+      properties:
+        name:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          additionalProperties:
+            type: object
+          nullable: true
     State:
       required:
       - current
@@ -48547,6 +49442,8 @@ components:
           $ref: '#/components/schemas/Approval.Decisions'
         commentRequired:
           $ref: '#/components/schemas/Property_Approval.CommentRequired_'
+        approval:
+          type: boolean
     TaskRun:
       required:
       - executionId
@@ -49009,6 +49906,7 @@ components:
           description: Whether to auto-register assets referenced dynamically at runtime that are not statically declared in inputs or outputs.
           allOf:
           - $ref: '#/components/schemas/Property_Boolean_'
+          default: 'true'
         inputs:
           description: The assets consumed as inputs.
           allOf:
