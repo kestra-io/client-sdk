@@ -41645,7 +41645,7 @@ components:
           pattern: ^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*
           type: string
         flowId:
-          maxLength: 100
+          maxLength: 150
           minLength: 1
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._-]*
           type: string
