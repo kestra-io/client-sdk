@@ -45846,6 +45846,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Plugin.PluginElementMetadata'
+        assetExporters:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plugin.PluginElementMetadata'
         apps:
           type: array
           items:
