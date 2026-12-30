@@ -10837,6 +10837,76 @@ paths:
       - basicAuth: []
       x-kestra:
         edition: ee
+  /api/v1/{tenant}/assets/types/search:
+    get:
+      tags:
+      - Assets
+      summary: Search for the types of assets, with how many assets each holds
+      operationId: searchAssetTypes
+      parameters:
+      - name: page
+        in: query
+        description: The current page
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The current page size
+        explode: false
+        schema:
+          maximum: 1000
+          minimum: 1
+          type: integer
+          format: int32
+          default: 10
+      - name: filters
+        in: query
+        description: Filters
+        required: true
+        explode: false
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueryFilter'
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: searchAssetTypes 200 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResults_AssetsController.ApiAssetType_'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      security:
+      - bearerAuth: []
+      - basicAuth: []
+      x-kestra:
+        edition: ee
   /api/v1/{tenant}/assets/usages/by-query:
     delete:
       tags:
@@ -40247,6 +40317,14 @@ components:
           type: string
         username:
           type: string
+    AssetsController.ApiAssetType:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+          format: int64
     AssetsController.ApiAssetUsage:
       type: object
       properties:
@@ -46191,6 +46269,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AppsController.ApiApp'
+        total:
+          type: integer
+          format: int64
+    PagedResults_AssetsController.ApiAssetType_:
+      required:
+      - results
+      - total
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetsController.ApiAssetType'
         total:
           type: integer
           format: int64
