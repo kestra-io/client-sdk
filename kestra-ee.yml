@@ -14868,6 +14868,13 @@ paths:
         schema:
           type: boolean
           nullable: true
+      - name: waitingForMe
+        in: query
+        description: Only the cases assigned to the current user or to one of their groups, or assigned to nobody in a namespace where they may review executions. Combine it with the kind and status filters to get the pending approvals
+        explode: false
+        schema:
+          type: boolean
+          nullable: true
       - name: tenant
         in: path
         required: true
@@ -41646,6 +41653,31 @@ components:
           type: string
           description: The id of the operation tracking the requested cancellations in the notification center, absent when none was requested
           nullable: true
+    CasesController.ApprovalReview:
+      type: object
+      properties:
+        caseId:
+          type: string
+          description: The case id
+        taskRunId:
+          type: string
+          description: The Approval task run waiting for the decision
+        commentRequired:
+          description: The decisions that need a comment, empty when it is not known
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/Approval.CommentRequired'
+        hasInputs:
+          type: boolean
+          description: Whether the approval has inputs to fill in, with or without defaults
+        approveLabel:
+          type: string
+          description: The rendered name of the approve decision, empty for the default one
+          nullable: true
+        denyLabel:
+          type: string
+          description: The rendered name of the deny decision, empty for the default one
+          nullable: true
     CasesController.ApprovalReviewRefusal:
       type: object
       properties:
@@ -41684,6 +41716,11 @@ components:
           description: The ids of the cases whose approval the caller may review
           items:
             type: string
+        reviews:
+          type: array
+          description: What each approval the caller may review asks from them
+          items:
+            $ref: '#/components/schemas/CasesController.ApprovalReview'
         refusals:
           type: array
           description: Why the caller may not review each other pending approval case they can see
