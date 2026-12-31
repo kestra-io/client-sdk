@@ -11236,6 +11236,12 @@ paths:
               $ref: '#/components/schemas/AssetsController.PatchAsset'
         required: true
       responses:
+        '409':
+          description: Asset updated since it was read
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '423':
           description: Asset locked
           content:
@@ -40567,6 +40573,13 @@ components:
           type: object
           additionalProperties:
             type: object
+        replaceLists:
+          type: boolean
+          nullable: true
+        updated:
+          type: string
+          format: date-time
+          nullable: true
     AssetsController.RunAssetActionRequest:
       required:
       - flowId
